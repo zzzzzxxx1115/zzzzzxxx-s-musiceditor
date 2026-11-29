@@ -6,8 +6,8 @@ AndroidManifest.xml（应用清单文件）
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="myzxapp2.music_editor"
-    android:versionCode="29932581"
-    android:versionName="1.1_beta_20261129_122109" >
+    android:versionCode="29932585"
+    android:versionName="1.1_beta_20261129_122545" >
 
     <uses-sdk
         android:minSdkVersion="31"
