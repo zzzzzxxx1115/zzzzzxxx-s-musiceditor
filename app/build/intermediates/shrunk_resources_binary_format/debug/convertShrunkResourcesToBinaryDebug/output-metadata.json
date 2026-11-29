@@ -1,0 +1,20 @@
+{
+  "version": 3,
+  "artifactType": {
+    "type": "SHRUNK_RESOURCES_BINARY_FORMAT",
+    "kind": "Directory"
+  },
+  "applicationId": "myzxapp2.music_editor",
+  "variantName": "debug",
+  "elements": [
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 29931804,
+      "versionName": "1.0_20261128_232459",
+      "outputFile": "shrunk-resources-binary-format-debug.ap_"
+    }
+  ],
+  "elementType": "File"
+}

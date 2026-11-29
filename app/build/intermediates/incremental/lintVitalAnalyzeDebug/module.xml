@@ -1,0 +1,19 @@
+<lint-module
+    format="1"
+    dir="/storage/emulated/0/AndroidCSProjects/musictageditor/app"
+    name=":app"
+    type="APP"
+    maven="musictageditor:app:unspecified"
+    agpVersion="9.4.1"
+    buildFolder="build"
+    bootClassPath="/data/data/com.acside/files/home/android-sdk/platforms/android-37.0/android.jar:/data/data/com.acside/files/home/android-sdk/build-tools/37.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-37.0"
+    highlightGradualR8Api="false">
+  <lintOptions
+      abortOnError="true"
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="debug"/>
+</lint-module>

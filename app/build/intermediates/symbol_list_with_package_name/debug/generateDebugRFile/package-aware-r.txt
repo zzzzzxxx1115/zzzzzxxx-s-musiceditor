@@ -1,0 +1,12 @@
+myzxapp2.music_editor
+color system_accent1_100
+color system_neutral1_10
+color system_neutral2_50
+drawable icon
+mipmap ic_launcher
+mipmap ic_launcher_round
+string app_name
+style Theme_ComposeEmptyActivity
+xml backup_rules
+xml data_extraction_rules
+xml file_paths

@@ -1,0 +1,222 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="myzxapp2.music_editor"
+4    android:versionCode="29931978"
+5    android:versionName="1.0_20261129_021802" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="36"
+8-->INJECTED
+9        android:targetSdkVersion="37" />
+9-->INJECTED
+10    <!-- 与参考应用一致：直接读写外部存储中的音频文件，需要“所有文件访问”权限 -->
+11    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+11-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:4:1-78
+11-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:4:18-75
+12    <!-- 联网匹配标签（iTunes 搜索源）与下载在线封面需要网络 -->
+13    <uses-permission android:name="android.permission.INTERNET" />
+13-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:6:1-63
+13-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:6:18-60
+14    <!-- 媒体读取权限（授权引导前的兜底展示） -->
+15    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+15-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:8:1-71
+15-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:8:18-68
+16    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+16-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:9:1-76
+16-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:9:18-73
+17
+18    <permission
+18-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:22:5-24:47
+19        android:name="myzxapp2.music_editor.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+19-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:23:9-81
+20        android:protectionLevel="signature" />
+20-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:24:9-44
+21
+22    <uses-permission android:name="myzxapp2.music_editor.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /> <!-- Android 14+ 预测性返回手势：声明支持，系统才会播放"返回预览"动画 -->
+22-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:26:5-97
+22-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:26:22-94
+23    <application
+23-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:12:1-48:15
+24        android:name="myzxapp2.music_editor.MusicApplication"
+24-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:16:1-33
+25        android:allowBackup="true"
+25-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:13:1-27
+26        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+26-->[androidx.core:core:1.19.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/AndroidManifest.xml:28:18-86
+27        android:configChanges="orientation|keyboardHidden|screenSize|screenLayout"
+27-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:19:1-75
+28        android:enableOnBackInvokedCallback="true"
+28-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:20:1-43
+29        android:extractNativeLibs="false"
+29-->INJECTED
+30        android:icon="@mipmap/ic_launcher"
+30-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:14:1-35
+31        android:label="@string/app_name"
+31-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:15:1-33
+32        android:roundIcon="@mipmap/ic_launcher_round"
+32-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:17:1-46
+33        android:supportsRtl="true"
+33-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:18:1-27
+34        android:theme="@style/Theme.ComposeEmptyActivity"
+34-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:22:1-50
+35        android:windowSoftInputMode="adjustResize" >
+35-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:21:1-43
+36        <activity
+36-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:24:1-33:12
+37            android:name="myzxapp2.music_editor.MainActivity"
+37-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:25:1-29
+38            android:enableOnBackInvokedCallback="true"
+38-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:27:1-43
+39            android:exported="true"
+39-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:26:1-24
+40            android:theme="@style/Theme.ComposeEmptyActivity" >
+40-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:28:1-50
+41            <intent-filter>
+41-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:29:1-32:17
+42                <action android:name="android.intent.action.MAIN" />
+42-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:30:1-53
+42-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:30:9-50
+43
+44                <category android:name="android.intent.category.LAUNCHER" />
+44-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:31:1-61
+44-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:31:11-58
+45            </intent-filter>
+46        </activity>
+47
+48        <!--
+49分享文件用的 FileProvider：把 file:// 转成 content:// 一次性授权 URI。
+50authorities 必须与代码里 "${packageName}.fileprovider" 保持一致。
+51        -->
+52        <provider
+52-->INJECTED
+53            android:name="androidx.core.content.FileProvider"
+53-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:40:1-50
+54            android:authorities="myzxapp2.music_editor.fileprovider"
+54-->INJECTED
+55            android:exported="false"
+55-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:42:1-25
+56            android:grantUriPermissions="true" >
+56-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:43:1-35
+57            <meta-data
+57-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:44:1-46:38
+58                android:name="android.support.FILE_PROVIDER_PATHS"
+58-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:45:1-51
+59                android:resource="@xml/file_paths" />
+59-->/storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/AndroidManifest.xml:46:1-35
+60        </provider>
+61
+62        <uses-library
+62-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
+63            android:name="androidx.window.extensions"
+63-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
+64            android:required="false" />
+64-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
+65        <uses-library
+65-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
+66            android:name="androidx.window.sidecar"
+66-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
+67            android:required="false" />
+67-->[androidx.window:window:1.5.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
+68
+69        <provider
+69-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:24:9-32:20
+70            android:name="androidx.startup.InitializationProvider"
+70-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:25:13-67
+71            android:authorities="myzxapp2.music_editor.androidx-startup"
+71-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:26:13-68
+72            android:exported="false" >
+72-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:27:13-37
+73            <meta-data
+73-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:29:13-31:52
+74                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+74-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:30:17-75
+75                android:value="androidx.startup" />
+75-->[androidx.emoji2:emoji2:1.4.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/227d843a0710b4dd84a849b4819ed84e/transformed/emoji2-1.4.0/AndroidManifest.xml:31:17-49
+76            <meta-data
+76-->[androidx.lifecycle:lifecycle-process:2.11.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/74620bf383af156952bbd85fc05b6d6f/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:29:13-31:52
+77                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+77-->[androidx.lifecycle:lifecycle-process:2.11.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/74620bf383af156952bbd85fc05b6d6f/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:30:17-78
+78                android:value="androidx.startup" />
+78-->[androidx.lifecycle:lifecycle-process:2.11.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/74620bf383af156952bbd85fc05b6d6f/transformed/lifecycle-process-2.11.0/AndroidManifest.xml:31:17-49
+79            <meta-data
+79-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:29:13-31:52
+80                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+80-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:30:17-85
+81                android:value="androidx.startup" />
+81-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:31:17-49
+82        </provider>
+83
+84        <receiver
+84-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:34:9-52:20
+85            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+85-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:35:13-76
+86            android:directBootAware="false"
+86-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:36:13-44
+87            android:enabled="true"
+87-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:37:13-35
+88            android:exported="true"
+88-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:38:13-36
+89            android:permission="android.permission.DUMP" >
+89-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:39:13-57
+90            <intent-filter>
+90-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:40:13-42:29
+91                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+91-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:17-91
+91-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:25-88
+92            </intent-filter>
+93            <intent-filter>
+93-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:43:13-45:29
+94                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+94-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:17-85
+94-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:25-82
+95            </intent-filter>
+96            <intent-filter>
+96-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:46:13-48:29
+97                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+97-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:17-88
+97-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:25-85
+98            </intent-filter>
+99            <intent-filter>
+99-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:49:13-51:29
+100                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+100-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:17-95
+100-->[androidx.profileinstaller:profileinstaller:1.4.1] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/21c5e4feb4a483c0c366b91c59651998/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:25-92
+101            </intent-filter>
+102        </receiver>
+103
+104        <provider
+104-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:8:9-17:20
+105            android:name="bin.mt.file.content.MTDataFilesProvider"
+105-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:9:13-67
+106            android:authorities="myzxapp2.music_editor.MTDataFilesProvider"
+106-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:10:13-71
+107            android:exported="true"
+107-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:11:13-36
+108            android:grantUriPermissions="true"
+108-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:12:13-47
+109            android:permission="android.permission.MANAGE_DOCUMENTS" >
+109-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:13:13-69
+110            <intent-filter>
+110-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:14:13-16:29
+111                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+111-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:15:17-84
+111-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:15:25-81
+112            </intent-filter>
+113        </provider>
+114
+115        <activity
+115-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:19:9-24:73
+116            android:name="bin.mt.file.content.MTDataFilesWakeUpActivity"
+116-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:20:13-73
+117            android:excludeFromRecents="true"
+117-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:21:13-46
+118            android:exported="true"
+118-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:22:13-36
+119            android:noHistory="true"
+119-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:23:13-37
+120            android:taskAffinity="myzxapp2.music_editor.MTDataFilesWakeUp" />
+120-->[com.github.L-JINBIN:MTDataFilesProvider:v1.0.0] /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c5b641d22b8434cc971320ac8942137e/transformed/MTDataFilesProvider-v1.0.0/AndroidManifest.xml:24:13-70
+121    </application>
+122
+123</manifest>

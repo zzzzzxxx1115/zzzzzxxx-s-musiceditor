@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/drawable_icon.png.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/drawable/icon.png"
+    },
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/xml_file_paths.xml.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/xml/file_paths.xml"
+    },
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/mipmap_ic_launcher.xml.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/mipmap/ic_launcher.xml"
+    },
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/xml_data_extraction_rules.xml.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/xml/data_extraction_rules.xml"
+    },
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/mipmap_ic_launcher_round.xml.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/mipmap/ic_launcher_round.xml"
+    },
+    {
+        "merged": "myzxapp2.music_editor.app-release-41:/xml_backup_rules.xml.flat",
+        "source": "myzxapp2.music_editor.app-main-42:/xml/backup_rules.xml"
+    }
+]

@@ -1,0 +1,357 @@
+package myzxapp2.music_editor.ui.screens
+
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import myzxapp2.music_editor.data.SaveRequest
+import myzxapp2.music_editor.ui.MusicViewModel
+import myzxapp2.music_editor.ui.components.ArtworkImage
+import myzxapp2.music_editor.ui.components.formatDuration
+import myzxapp2.music_editor.ui.components.formatSize
+
+/**
+ * 标签编辑页 —— 对应参考应用 SongDetailActivity：
+ * 顶部大封面（可更换 / 删除），下方分组编辑文字标签，
+ * 底部「保存到文件」把全部改动写回音频文件本体。
+ *
+ * MD3E 组件使用：
+ * - [ButtonGroupDefaults] + [ToggleButton]：连接式分段按钮组切换编辑分组；
+ * - [CircularWavyProgressIndicator]：保存中按钮内的波浪圆环；
+ * - [ButtonDefaults.shapes()]：按钮点击时形状自动形变；
+ * - AnimatedContent 做封面更换 / 分组切换的弹簧缩放交叉动画。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun TagEditorScreen(
+    viewModel: MusicViewModel,
+    path: String,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val file = remember(path) { viewModel.findByPath(path) }
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+
+    // 文件不存在（极端情况）直接返回
+    if (file == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+
+    // ---- 编辑状态：初始值来自文件现有标签 ----
+    var tag by remember(path) { mutableStateOf(file.tag) }
+    var newArtwork by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var removeArtwork by remember(path) { mutableStateOf(false) }
+    // 当前分组：0 基本 / 1 详细 / 2 歌词
+    var section by remember { mutableStateOf(0) }
+
+    // 系统照片选择器：选一张新封面
+    val pickImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+            }.getOrNull()?.let {
+                newArtwork = it
+                removeArtwork = false
+            }
+        }
+    }
+
+    // 当前应显示的封面：新图 > 原图（未删除时）> 占位符
+    val shownArtwork = newArtwork ?: file.artwork.takeIf { !removeArtwork }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        file.fileName,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            )
+        },
+        bottomBar = {
+            // ---- 底部保存栏：左侧文件信息，右侧保存按钮 ----
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            file.format,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            "${formatDuration(file.durationMs)} · ${file.bitrateKbps} kbps · ${formatSize(file.sizeBytes)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // MD3E 保存按钮：点击时按钮形状自动形变（shapes = ButtonDefaults.shapes()）
+                    Button(
+                        onClick = {
+                            viewModel.save(
+                                path,
+                                SaveRequest(tag, newArtwork, removeArtwork),
+                                onSaved = onBack,
+                            )
+                        },
+                        enabled = !saving,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        // 保存中：波浪圆环与图标交叉缩放淡变
+                        AnimatedContent(
+                            targetState = saving,
+                            transitionSpec = {
+                                (scaleIn(spring()) + fadeIn()) togetherWith
+                                    (scaleOut(spring()) + fadeOut())
+                            },
+                            label = "saveIcon",
+                        ) { isSaving ->
+                            if (isSaving) {
+                                CircularWavyProgressIndicator(modifier = Modifier.size(20.dp))
+                            } else {
+                                Icon(Icons.Rounded.Save, contentDescription = null)
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (saving) "保存中…" else "保存到文件")
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            Spacer(Modifier.height(16.dp))
+
+            // ---- 大封面 + 更换按钮 ----
+            Box(contentAlignment = Alignment.BottomEnd) {
+                // 封面变化时播放缩放交叉动画
+                AnimatedContent(
+                    targetState = shownArtwork,
+                    transitionSpec = {
+                        (scaleIn(spring(dampingRatio = 0.7f)) + fadeIn()) togetherWith
+                            (scaleOut(spring()) + fadeOut())
+                    },
+                    label = "artwork",
+                ) { bmp ->
+                    ArtworkImage(bitmap = bmp, size = 200.dp, corner = 32.dp)
+                }
+                FilledTonalIconButton(
+                    onClick = {
+                        pickImage.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.size(44.dp),
+                ) { Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = "更换封面") }
+            }
+            Spacer(Modifier.height(8.dp))
+            // 有封面时才显示“移除封面”（弹簧缩放进出）
+            AnimatedVisibility(
+                visible = shownArtwork != null,
+                enter = scaleIn(spring()) + fadeIn(),
+                exit = scaleOut(spring()) + fadeOut(),
+            ) {
+                TextButton(
+                    onClick = {
+                        newArtwork = null
+                        removeArtwork = true
+                    },
+                ) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("移除封面", color = MaterialTheme.colorScheme.error)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ---- MD3E 连接式 ToggleButton 组：切换编辑分组 ----
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                listOf("基本", "详细", "歌词").forEachIndexed { index, label ->
+                    ToggleButton(
+                        checked = section == index,
+                        onCheckedChange = { section = index },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            2 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(label) }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // ---- 分组内容：切换时整体淡入 + 轻微缩放 ----
+            AnimatedContent(
+                targetState = section,
+                transitionSpec = {
+                    (fadeIn() + scaleIn(spring(), initialScale = 0.96f)) togetherWith fadeOut()
+                },
+                label = "section",
+            ) { page ->
+                Card(
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(16.dp),
+                    ) {
+                        when (page) {
+                            0 -> {
+                                // 基本：标题 / 艺术家 / 专辑 / 专辑艺术家
+                                TagField("标题", tag.title) { tag = tag.copy(title = it) }
+                                TagField("艺术家", tag.artist) { tag = tag.copy(artist = it) }
+                                TagField("专辑", tag.album) { tag = tag.copy(album = it) }
+                                TagField("专辑艺术家", tag.albumArtist) { tag = tag.copy(albumArtist = it) }
+                            }
+                            1 -> {
+                                // 详细：年份 / 音轨 / 碟号 / 流派 / 备注 + 文件路径
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TagField("年份", tag.year, Modifier.weight(1f)) { tag = tag.copy(year = it) }
+                                    TagField("音轨号", tag.track, Modifier.weight(1f)) { tag = tag.copy(track = it) }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TagField("碟号", tag.disc, Modifier.weight(1f)) { tag = tag.copy(disc = it) }
+                                    TagField("流派", tag.genre, Modifier.weight(1f)) { tag = tag.copy(genre = it) }
+                                }
+                                TagField("备注", tag.comment, minLines = 2) { tag = tag.copy(comment = it) }
+                                Text(
+                                    file.path,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
+                            2 -> {
+                                // 歌词：多行输入
+                                TagField("歌词（支持 LRC 文本）", tag.lyrics, minLines = 8) {
+                                    tag = tag.copy(lyrics = it)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** 统一的标签输入框：Outlined + 大圆角，label 即字段名。 */
+@Composable
+private fun TagField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    minLines: Int = 1,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        shape = RoundedCornerShape(16.dp),
+        minLines = minLines,
+        singleLine = minLines == 1,
+        modifier = modifier.fillMaxWidth(),
+    )
+}

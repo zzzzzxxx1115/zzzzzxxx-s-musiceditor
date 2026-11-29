@@ -1,0 +1,337 @@
+package myzxapp2.music_editor.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import myzxapp2.music_editor.data.OnlineTagSearch
+import myzxapp2.music_editor.ui.MusicViewModel
+
+/**
+ * ============================================================================
+ * 联网搜索页 —— 对应参考应用 SearchWebTagActivity
+ * ============================================================================
+ *
+ * 参考应用的交互是【跳转到独立页面】做联网匹配：
+ *   - 结果可能有几十条（多个版本/演唱会 Live/不同专辑），
+ *     必须用整页 + LazyColumn 承载，而不是编辑页里塞一小块面板；
+ *   - 顶部搜索框可随时改词重搜（键盘"搜索"键直接触发）；
+ *   - 点选某条结果 -> 回传编辑页（setResult 机制），
+ *     这里用 ViewModel 的 pickedOnlineResult 一次性事件模拟；
+ *   - 选中后自动返回编辑页，由编辑页填标签 + 下载封面。
+ *
+ * 进入本页时若 ViewModel 已有自动搜索结果则直接展示；
+ * 没有则用传入的初始关键词自动搜一次。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun OnlineSearchScreen(
+    viewModel: MusicViewModel,
+    initialKeyword: String,
+    onBack: () -> Unit,
+) {
+    val searching by viewModel.onlineSearching.collectAsStateWithLifecycle()
+    val results by viewModel.onlineResults.collectAsStateWithLifecycle()
+    val searched by viewModel.onlineSearched.collectAsStateWithLifecycle()
+
+    // 搜索框内容：初始用编辑页传来的猜测词
+    var keyword by remember { mutableStateOf(initialKeyword) }
+
+    // 进页自动搜一次（若编辑页已搜过有结果则跳过，直接复用）
+    LaunchedEffect(Unit) {
+        if (viewModel.onlineResults.value.isEmpty() && initialKeyword.isNotBlank()) {
+            viewModel.searchOnline(initialKeyword)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "联网匹配标签",
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
+                    }
+                },
+                actions = {
+                    Text(
+                        "iTunes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding(),
+        ) {
+            // ---- 搜索框 + 搜索按钮 ----
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                OutlinedTextField(
+                    value = keyword,
+                    onValueChange = { keyword = it },
+                    label = { Text("歌名 / 艺术家") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            if (keyword.isNotBlank()) viewModel.searchOnline(keyword)
+                        }
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledTonalIconButton(
+                    onClick = { viewModel.searchOnline(keyword) },
+                    enabled = !searching && keyword.isNotBlank(),
+                    shape = CircleShape,
+                    modifier = Modifier.size(52.dp),
+                ) {
+                    if (searching) {
+                        CircularWavyProgressIndicator(Modifier.size(24.dp))
+                    } else {
+                        Icon(Icons.Rounded.Search, "搜索")
+                    }
+                }
+            }
+
+            // ---- 搜索中的波浪进度条 ----
+            AnimatedVisibility(searching, enter = fadeIn(), exit = fadeOut()) {
+                LinearWavyProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                )
+            }
+
+            // ---- 结果计数（参考应用列表顶部有结果统计） ----
+            if (results.isNotEmpty()) {
+                Text(
+                    "共 ${results.size} 条结果，点击任意一条填入标签和封面",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
+                )
+            }
+
+            // ---- 结果列表：整页 LazyColumn（几十条也流畅） ----
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(results, key = { it.artworkUrl + it.title + it.album }) { result ->
+                    SearchResultCard(
+                        result = result,
+                        onClick = {
+                            // 记录选中项 -> 返回编辑页消费（等价 setResult + finish）
+                            viewModel.pickOnlineResult(result)
+                            onBack()
+                        },
+                    )
+                }
+
+                // 空态：已搜过且没有结果
+                if (searched && !searching && results.isEmpty()) {
+                    item {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.TravelExplore, null,
+                                tint = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.size(64.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "没有匹配结果",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "换个关键词试试（如只搜歌名，或加上歌手）",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 一条搜索结果卡片：大缩略图 + 标题 + 艺术家·专辑·年份 + 音轨信息 + 填入图标。
+ * 相比编辑页内嵌的小行，这里信息更全（参考应用结果行也是多行信息）。
+ */
+@Composable
+private fun SearchResultCard(
+    result: OnlineTagSearch.OnlineResult,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(12.dp),
+        ) {
+            // ---- 封面缩略图（Coil 3 异步加载，共享 OkHttp 连接池） ----
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (result.thumbnailUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = result.thumbnailUrl,
+                        contentDescription = "封面预览",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.MusicNote, null,
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    result.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    result.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // 第三行：专辑 · 年份 · 音轨号（信息量对齐参考应用）
+                Text(
+                    buildString {
+                        if (result.album.isNotBlank()) append(result.album)
+                        if (result.year.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(result.year)
+                        }
+                        if (result.track.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append("音轨 ").append(result.track)
+                            if (result.trackCount > 0) append("/").append(result.trackCount)
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            // "填入"动作图标：标签+封面一起拿下来
+            Icon(
+                Icons.Rounded.CloudDownload,
+                contentDescription = "填入这条结果",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}

@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "artifactType": {
+    "type": "APK",
+    "kind": "Directory"
+  },
+  "applicationId": "myzxapp2.music_editor",
+  "variantName": "release",
+  "elements": [
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 29931978,
+      "versionName": "1.0_20261129_021802",
+      "outputFile": "app-29931978-2026-11-29_02_18_02.APK"
+    }
+  ],
+  "elementType": "File",
+  "baselineProfiles": [
+    {
+      "minApi": 28,
+      "maxApi": 30,
+      "baselineProfiles": [
+        "baselineProfiles/1/app-29931978-2026-11-29_02_18_02.dm"
+      ]
+    },
+    {
+      "minApi": 31,
+      "maxApi": 2147483647,
+      "baselineProfiles": [
+        "baselineProfiles/0/app-29931978-2026-11-29_02_18_02.dm"
+      ]
+    }
+  ],
+  "minSdkVersionForDexing": 36
+}

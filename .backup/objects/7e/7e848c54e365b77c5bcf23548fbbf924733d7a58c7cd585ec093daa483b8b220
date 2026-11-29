@@ -1,0 +1,319 @@
+package myzxapp2.music_editor.ui
+
+import android.app.Application
+import android.content.Context
+import android.os.Environment
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import myzxapp2.music_editor.data.DirEntry
+import myzxapp2.music_editor.data.MusicFile
+import myzxapp2.music_editor.data.MusicRepository
+import myzxapp2.music_editor.data.OnlineTagSearch
+import myzxapp2.music_editor.data.SaveRequest
+import java.io.File
+
+/**
+ * ============================================================================
+ * 全局 ViewModel —— "目录浏览"模型的状态中枢
+ * ============================================================================
+ *
+ * 与参考应用「音乐标签」的交互完全对齐：
+ *   - 启动时读取 SharedPreferences 里记住的上次目录，直接跳回去；
+ *     首次使用则从 /sdcard 根目录开始；
+ *   - 用户点文件夹 -> [openDirectory] 进入下一层（只列一层，不递归）；
+ *   - 每次翻目录都立刻把路径写进 prefs（"翻页面自动保存"）；
+ *   - 返回上一层 -> [goUp]（到达存储根后不再向上）；
+ *   - 音频文件在后台逐个解析标签/封面，解析好一条替换一条（渐进加载）。
+ *
+ * 另外承担：当前目录内的搜索过滤、编辑页数据源、保存写回、
+ * 在线搜索（iTunes 源）的状态管理。
+ */
+class MusicViewModel(app: Application) : AndroidViewModel(app) {
+
+    // ------------------------------------------------------------------
+    // 目录位置持久化（"翻页面自动保存，下次启动自动跳转目录"）
+    // ------------------------------------------------------------------
+
+    /** 专用 prefs 文件：只存一个 key —— 上次浏览的目录绝对路径。 */
+    private val prefs = app.getSharedPreferences("music_browser", Context.MODE_PRIVATE)
+
+    /** prefs 中保存目录路径的 key。 */
+    private val KEY_LAST_DIR = "last_dir"
+
+    /** 外部存储根目录（/storage/emulated/0，即 /sdcard）。浏览的最顶层边界。 */
+    private val storageRoot: File = Environment.getExternalStorageDirectory()
+
+    // ------------------------------------------------------------------
+    // UI 状态
+    // ------------------------------------------------------------------
+
+    /** 页面状态机：权限引导 / 目录解析中 / 就绪。 */
+    sealed interface UiState {
+        /** 缺少"所有文件访问"权限，显示引导卡片。 */
+        data object NeedPermission : UiState
+        /** 正在列目录 + 解析标签；done/total 驱动波浪进度条。 */
+        data class Loading(val done: Int, val total: Int) : UiState
+        /** 当前目录加载完成（内容可能为空）。 */
+        data object Ready : UiState
+    }
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.NeedPermission)
+    val uiState: StateFlow<UiState> = _uiState
+
+    /** 当前浏览的目录（顶栏显示路径、返回逻辑判断边界都靠它）。 */
+    private val _currentDir = MutableStateFlow(storageRoot)
+    val currentDir: StateFlow<File> = _currentDir
+
+    /** 当前目录的原始条目列表（文件夹 + 音频文件，音频渐进补全标签）。 */
+    private val _entries = MutableStateFlow<List<DirEntry>>(emptyList())
+
+    /** 当前目录内的过滤关键词（只影响显示，不影响磁盘）。 */
+    val query = MutableStateFlow("")
+
+    /** 保存中标志（编辑页保存按钮转圈防重入）。 */
+    val saving = MutableStateFlow(false)
+
+    /** 一次性 Snackbar 消息，显示后由 UI 调 [consumeMessage] 清空。 */
+    val message = MutableStateFlow<String?>(null)
+
+    // ------------------------------------------------------------------
+    // 在线搜索状态（编辑页"联网匹配标签"面板）
+    // ------------------------------------------------------------------
+
+    /** 在线搜索进行中。 */
+    val onlineSearching = MutableStateFlow(false)
+
+    /** 在线搜索结果（空列表 = 尚未搜索或无结果）。 */
+    val onlineResults = MutableStateFlow<List<OnlineTagSearch.OnlineResult>>(emptyList())
+
+    /**
+     * 当前选中的数据源（UI 上 FilterChip 一排切换）。
+     * ALL = 依次查询全部源并去重合并（默认，第一次总能出结果）。
+     */
+    val onlineSource = MutableStateFlow(OnlineTagSearch.TagSource.ALL)
+
+    /** 上次搜索的候选关键词组（切源重搜时复用，对齐参考应用换源行为）。 */
+    private var lastKeywords: List<String> = emptyList()
+
+    /** 是否已经执行过一次搜索（区分"没搜过"与"搜了没结果"两种空态）。 */
+    val onlineSearched = MutableStateFlow(false)
+
+    /** 正在下载某条结果的封面（点选后到填入完成之间）。 */
+    val applyingResult = MutableStateFlow(false)
+
+    /**
+     * 用户在搜索页点选的结果（一次性事件）。
+     * 编辑页 LaunchedEffect 消费后立即清空，然后填入标签 + 下载封面。
+     * 对应参考应用 SearchWebTagActivity 的 setResult 回传机制。
+     */
+    val pickedOnlineResult = MutableStateFlow<OnlineTagSearch.OnlineResult?>(null)
+
+    /** 搜索页点选一条结果：记录选中项并通知编辑页消费。 */
+    fun pickOnlineResult(result: OnlineTagSearch.OnlineResult) {
+        pickedOnlineResult.value = result
+    }
+
+    /** 编辑页消费完选中结果后清空（防止返回编辑页时重复填入）。 */
+    fun consumePickedResult() { pickedOnlineResult.value = null }
+
+    /** 当前目录加载任务句柄：快速连续翻目录时取消旧任务防串页。 */
+    private var loadJob: Job? = null
+
+    /**
+     * 过滤后的可见条目：
+     *   - 关键词为空 -> 全部显示；
+     *   - 有关键词   -> 文件夹按名称匹配；音频按 标题/艺术家/专辑/文件名 匹配。
+     * 排序保持仓库层给定的"文件夹在前 + 名称字典序"。
+     */
+    val visibleEntries: StateFlow<List<DirEntry>> =
+        combine(_entries, query) { entries, q ->
+            if (q.isBlank()) entries else entries.filter { e ->
+                if (e.isDirectory) {
+                    e.file.name.contains(q, ignoreCase = true)
+                } else {
+                    val m = e.music
+                    listOf(
+                        e.file.name,
+                        m?.displayTitle ?: "",
+                        m?.displayArtist ?: "",
+                        m?.displayAlbum ?: "",
+                    ).any { it.contains(q, ignoreCase = true) }
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        // 启动即检查权限；有权限则恢复上次目录
+        refreshPermissionAndRestore()
+    }
+
+    // ------------------------------------------------------------------
+    // 权限 & 目录恢复
+    // ------------------------------------------------------------------
+
+    /**
+     * 检查"所有文件访问"权限；通过后恢复上次浏览的目录。
+     * 授权页返回时 MainActivity 会在 onResume 再调一次本方法。
+     */
+    fun refreshPermissionAndRestore() {
+        if (!Environment.isExternalStorageManager()) {
+            _uiState.value = UiState.NeedPermission
+            return
+        }
+        // 读取记住的目录；无效（被删/不再是目录/越出存储根）则回落根目录
+        val saved = prefs.getString(KEY_LAST_DIR, null)
+        val target = saved?.let { File(it) }
+            ?.takeIf { it.isDirectory && it.absolutePath.startsWith(storageRoot.absolutePath) }
+            ?: storageRoot
+        openDirectory(target)
+    }
+
+    // ------------------------------------------------------------------
+    // 目录导航
+    // ------------------------------------------------------------------
+
+    /**
+     * 进入指定目录（点文件夹 / 启动恢复 / 刷新都走这里）。
+     *
+     * 流程：
+     *   1. 立刻持久化路径（翻页面自动保存）；
+     *   2. 取消上一个未完成的加载任务（防快速点击串页）；
+     *   3. listDirectory 列出这一层 -> 先上屏（音频暂用文件名兜底）；
+     *   4. 后台逐个解析音频标签，每 4 条批量刷新一次（渐进加载）。
+     */
+    fun openDirectory(dir: File) {
+        // ---- 翻页面自动保存：立即写入 prefs，下次启动直接回到这里 ----
+        prefs.edit().putString(KEY_LAST_DIR, dir.absolutePath).apply()
+        _currentDir.value = dir
+        query.value = "" // 换目录时清空过滤词，避免"看起来目录是空的"错觉
+
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _uiState.value = UiState.Loading(0, 0)
+            // 第一步：只列这一层（毫秒级，不递归）
+            val entries = MusicRepository.listDirectory(dir)
+            _entries.value = entries
+            val audioIndexes = entries.withIndex().filter { !it.value.isDirectory }.map { it.index }
+            if (audioIndexes.isEmpty()) {
+                _uiState.value = UiState.Ready
+                return@launch
+            }
+            // 第二步：逐个解析音频标签，边解析边上屏
+            _uiState.value = UiState.Loading(0, audioIndexes.size)
+            val acc = entries.toMutableList()
+            audioIndexes.forEachIndexed { done, idx ->
+                acc[idx] = acc[idx].copy(music = MusicRepository.readMusicFile(entries[idx].file))
+                // 每 4 条或最后一条刷新一次：兼顾流畅与重组开销
+                if (done % 4 == 0 || done == audioIndexes.lastIndex) {
+                    _entries.value = acc.toList()
+                    _uiState.value = UiState.Loading(done + 1, audioIndexes.size)
+                }
+            }
+            _uiState.value = UiState.Ready
+        }
+    }
+
+    /** 返回上一层目录；已在存储根则返回 false（Activity 据此决定是否退出应用）。 */
+    fun goUp(): Boolean {
+        val cur = _currentDir.value
+        if (cur.absolutePath == storageRoot.absolutePath) return false
+        val parent = cur.parentFile ?: return false
+        // 防御：父目录必须仍在存储范围内
+        if (!parent.absolutePath.startsWith(storageRoot.absolutePath)) return false
+        openDirectory(parent)
+        return true
+    }
+
+    /** 是否已处于存储根（列表页据此把"返回箭头"换成"退出"语义）。 */
+    fun isAtRoot(): Boolean = _currentDir.value.absolutePath == storageRoot.absolutePath
+
+    /** 重新加载当前目录（顶栏刷新按钮）。 */
+    fun refresh() = openDirectory(_currentDir.value)
+
+    // ------------------------------------------------------------------
+    // 编辑页数据 & 保存
+    // ------------------------------------------------------------------
+
+    /** 按路径查找音频条目（编辑页数据源）。 */
+    fun findByPath(path: String): MusicFile? =
+        _entries.value.firstOrNull { !it.isDirectory && it.file.absolutePath == path }?.music
+
+    /**
+     * 保存标签到文件；成功后原地替换条目（封面/标题立即刷新）并弹消息。
+     * @param onSaved 成功回调（编辑页返回浏览页）。
+     */
+    fun save(path: String, request: SaveRequest, onSaved: () -> Unit) {
+        if (saving.value) return
+        viewModelScope.launch {
+            saving.value = true
+            runCatching {
+                MusicRepository.saveMusicFile(getApplication(), path, request)
+            }.onSuccess { updated ->
+                // 原地替换：只更新这一条，不重新列目录（保持滚动位置）
+                _entries.update { list ->
+                    list.map { e ->
+                        if (!e.isDirectory && e.file.absolutePath == path) e.copy(music = updated) else e
+                    }
+                }
+                message.value = "已保存「${updated.displayTitle}」"
+                onSaved()
+            }.onFailure { e ->
+                message.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+            }
+            saving.value = false
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 在线搜索（参考应用"搜索音乐直接填入信息"）
+    // ------------------------------------------------------------------
+
+    /**
+     * 用关键词搜索在线标签源。编辑页打开时会自动用
+     * "现有标题/文件名猜测词" 调一次；用户也可手动改词重搜。
+     */
+    fun searchOnline(keyword: String) = searchOnline(listOf(keyword))
+
+    /**
+     * 多组候选词依次搜索（参考应用逻辑：标题+艺术家 → 专辑+艺术家 → 专辑名）。
+     * 第一组命中即停，避免"标题写错就永远搜不到"的问题。
+     */
+    fun searchOnline(keywords: List<String>) {
+        if (onlineSearching.value) return
+        viewModelScope.launch {
+            onlineSearching.value = true
+            onlineResults.value = OnlineTagSearch.searchSongsSmart(keywords)
+            onlineSearched.value = true
+            onlineSearching.value = false
+        }
+    }
+
+    /**
+     * 下载选中结果的封面（标签填入由 UI 直接用 toEditableTag 完成）。
+     * @param onArtwork 封面下载完成回调（可能为 null=下载失败，标签仍已填入）。
+     */
+    fun fetchArtwork(result: OnlineTagSearch.OnlineResult, onArtwork: (android.graphics.Bitmap?) -> Unit) {
+        viewModelScope.launch {
+            applyingResult.value = true
+            onArtwork(OnlineTagSearch.downloadArtwork(result.artworkUrl))
+            applyingResult.value = false
+        }
+    }
+
+    /** 清空在线搜索状态（离开编辑页时调用，避免下个文件看到旧结果）。 */
+    fun resetOnlineSearch() {
+        onlineResults.value = emptyList()
+        onlineSearched.value = false
+    }
+
+    /** Snackbar 显示后清空一次性消息。 */
+    fun consumeMessage() { message.value = null }
+}

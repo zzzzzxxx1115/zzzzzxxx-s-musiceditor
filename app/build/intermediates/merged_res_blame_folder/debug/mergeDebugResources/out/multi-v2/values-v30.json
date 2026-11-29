@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "myzxapp2.music_editor.app-mergeDebugResources-40:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/9c83a8b623130c2e566933ab0011ae06/transformed/material3/res/values-v30/values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

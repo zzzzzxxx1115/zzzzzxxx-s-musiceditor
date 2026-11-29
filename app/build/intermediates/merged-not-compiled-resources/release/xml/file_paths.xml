@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  分享文件用的 FileProvider 路径白名单。
+  Android 7+ 不允许把 file:// URI 直接塞进 Intent，必须换成 content://。
+  这里把整个外部存储根目录纳入可分享范围（应用持有 MANAGE_EXTERNAL_STORAGE，
+  能读到这些文件；分享出去的只是一次性授权，不会放开别的权限）。
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 外部存储根（/storage/emulated/0），音乐文件都在这里面 -->
+    <external-path name="external_root" path="." />
+    <!-- 应用私有外部目录（兜底，某些 ROM 上录音会落在 MediaStore 的这里） -->
+    <external-files-path name="external_files" path="." />
+</paths>

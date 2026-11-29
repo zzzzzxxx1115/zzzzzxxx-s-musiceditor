@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 圆形图标：与 ic_launcher 同前景图 + 系统强调色背景（Manifest 引用 ic_launcher_round） -->
+    <background android:drawable="@color/system_accent1_100"/>
+    <foreground android:drawable="@drawable/icon"/>
+</adaptive-icon>

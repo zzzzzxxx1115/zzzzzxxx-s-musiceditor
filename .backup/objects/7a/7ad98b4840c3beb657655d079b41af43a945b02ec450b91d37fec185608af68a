@@ -1,0 +1,142 @@
+package myzxapp2.music_editor.ui
+
+import android.app.Application
+import android.os.Environment
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import myzxapp2.music_editor.data.MusicFile
+import myzxapp2.music_editor.data.MusicRepository
+import myzxapp2.music_editor.data.SaveRequest
+import myzxapp2.music_editor.data.SortMode
+import java.io.File
+
+/**
+ * 全局唯一 ViewModel：负责扫描进度、音乐列表、搜索/排序，以及保存标签。
+ *
+ * 操作逻辑对齐参考应用「音乐标签」：
+ * 打开列表页 -> 扫描文件 -> 逐个解析标签与封面 -> 展示；
+ * 点进编辑页 -> 修改字段/封面 -> 保存写回文件 -> 列表同步刷新。
+ */
+class MusicViewModel(app: Application) : AndroidViewModel(app) {
+
+    /** 扫描阶段的状态，驱动列表页的不同 UI（权限引导/加载中/空态/内容）。 */
+    sealed interface UiState {
+        /** 缺少“所有文件访问”权限，展示引导卡片。 */
+        data object NeedPermission : UiState
+        /** 正在扫描 + 解析，done/total 用于进度显示。 */
+        data class Loading(val done: Int, val total: Int) : UiState
+        /** 扫描完成（列表可能为空）。 */
+        data object Ready : UiState
+    }
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.NeedPermission)
+    val uiState: StateFlow<UiState> = _uiState
+
+    /** 原始列表（按路径索引，便于保存后原地替换）。 */
+    private val _files = MutableStateFlow<List<MusicFile>>(emptyList())
+
+    /** 搜索关键词。 */
+    val query = MutableStateFlow("")
+
+    /** 排序方式。 */
+    val sortMode = MutableStateFlow(SortMode.TITLE)
+
+    /** 保存中标志（编辑页按钮转圈）。 */
+    val saving = MutableStateFlow(false)
+
+    /** 一次性消息（保存成功/失败），消费后调用 [consumeMessage]。 */
+    val message = MutableStateFlow<String?>(null)
+
+    /** 当前扫描任务句柄，用于取消/防重入。 */
+    private var scanJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * 过滤 + 排序后的展示列表。
+     * 搜索匹配标题/艺术家/专辑/文件名（不区分大小写），与参考应用一致。
+     */
+    val visibleFiles: StateFlow<List<MusicFile>> =
+        combine(_files, query, sortMode) { files, q, sort ->
+            val filtered = if (q.isBlank()) files else files.filter { f ->
+                listOf(f.displayTitle, f.displayArtist, f.displayAlbum, f.fileName)
+                    .any { it.contains(q, ignoreCase = true) }
+            }
+            when (sort) {
+                SortMode.TITLE -> filtered.sortedBy { it.displayTitle.lowercase() }
+                SortMode.ARTIST -> filtered.sortedBy { it.displayArtist.lowercase() }
+                SortMode.FILE_NAME -> filtered.sortedBy { it.fileName.lowercase() }
+                SortMode.DATE_MODIFIED -> filtered.sortedByDescending { File(it.path).lastModified() }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        refreshPermissionAndScan()
+    }
+
+    /** 检查“所有文件访问”权限；有权限则自动开始扫描。 */
+    fun refreshPermissionAndScan() {
+        if (!Environment.isExternalStorageManager()) {
+            _uiState.value = UiState.NeedPermission
+            return
+        }
+        scan()
+    }
+
+    /** 重新扫描整个存储（下拉/按钮触发）。 */
+    fun scan() {
+        // 防止重复扫描：先取消上一次未完成的扫描任务
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            // 清空旧列表，保证扫描结果干净（不会残留已删除的文件）
+            _files.value = emptyList()
+            _uiState.value = UiState.Loading(0, 0)
+            // 第一步：递归找出所有符合扩展名的文件
+            val paths = MusicRepository.scanMusicPaths()
+            _uiState.value = UiState.Loading(0, paths.size)
+            // 第二步：逐个解析标签，边解析边上屏（渐进式加载体验）
+            val acc = ArrayList<MusicFile>(paths.size)
+            paths.forEachIndexed { index, file ->
+                acc += MusicRepository.readMusicFile(file)
+                // 每 8 个刷新一次列表，减少重组频率同时保持“边扫边出”的效果
+                if (index % 8 == 0 || index == paths.lastIndex) {
+                    _files.value = acc.toList()
+                    _uiState.value = UiState.Loading(index + 1, paths.size)
+                }
+            }
+            _uiState.value = UiState.Ready
+        }
+    }
+
+    /** 按路径查找当前文件（编辑页数据源）。 */
+    fun findByPath(path: String): MusicFile? = _files.value.firstOrNull { it.path == path }
+
+    /**
+     * 保存标签到文件。成功后原地替换列表中的条目并弹出消息。
+     * @param onSaved 成功回调（编辑页用来返回上一页）。
+     */
+    fun save(path: String, request: SaveRequest, onSaved: () -> Unit) {
+        if (saving.value) return
+        viewModelScope.launch {
+            saving.value = true
+            runCatching {
+                MusicRepository.saveMusicFile(getApplication(), path, request)
+            }.onSuccess { updated ->
+                _files.update { list -> list.map { if (it.path == path) updated else it } }
+                message.value = "已保存「${updated.displayTitle}」"
+                onSaved()
+            }.onFailure { e ->
+                message.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+            }
+            saving.value = false
+        }
+    }
+
+    /** Snackbar 显示后清空一次性消息。 */
+    fun consumeMessage() { message.value = null }
+}

@@ -1,0 +1,30 @@
+<variant
+    name="debug"
+    package="myzxapp2.music_editor"
+    minSdkVersion="36.0"
+    targetSdkVersion="37.0"
+    mergedManifest="build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml"
+    manifestMergeReport="build/outputs/logs/manifest-merger-debug-report.txt"
+    proguardFiles="build/intermediates/default_proguard_files/global/proguard-android-optimize.txt-9.4.1"
+    partialResultsDir="build/intermediates/lint_vital_partial_results/debug/lintVitalAnalyzeDebug/out">
+  <buildFeatures/>
+  <sourceProviders>
+    <sourceProvider
+        manifests="src/main/AndroidManifest.xml"
+        javaDirectories="src/main/java:src/debug/java:src/main/kotlin:src/debug/kotlin"
+        resDirectories="src/main/res:src/debug/res"
+        assetsDirectories="src/main/assets:src/debug/assets"
+        keepRulesDirectories="src/main/keepRules:src/debug/keepRules"/>
+  </sourceProviders>
+  <testSourceProviders>
+  </testSourceProviders>
+  <testFixturesSourceProviders>
+  </testFixturesSourceProviders>
+  <artifact
+      classOutputs="build/intermediates/javac/debug/compileDebugJavaWithJavac/classes:build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes:build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar"
+      type="MAIN"
+      applicationId="myzxapp2.music_editor"
+      generatedSourceFolders="build/generated/ap_generated_sources/debug/out"
+      desugaredMethodsFiles="/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/4dafc4fefc3b414dda6b8f2970c974fb/transformed/D8BackportedDesugaredMethods.txt">
+  </artifact>
+</variant>

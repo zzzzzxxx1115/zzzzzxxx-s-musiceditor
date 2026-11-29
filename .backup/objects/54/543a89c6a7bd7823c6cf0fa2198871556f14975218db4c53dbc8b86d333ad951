@@ -1,0 +1,60 @@
+package myzxapp2.music_editor.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+
+/**
+ * 应用主题（Material 3 Expressive 风格，但只依赖稳定 API）。
+ *
+ * 为什么不用 MaterialExpressiveTheme / MotionScheme？
+ * 这两个类在部分 material3 版本中属于 internal，一旦依赖解析到旧版就会整片编译失败。
+ * 这里改为：
+ * - 颜色：MaterialTheme + 系统壁纸动态取色（minSdk 36，动态取色无条件可用）；
+ * - 排版：自定义 [ExpressiveTypography]，用字号/字重/字距模拟 emphasized 排版；
+ * - 动效：全部在组件内部用 spring()/tween() 显式指定，不依赖全局 MotionScheme。
+ */
+@Composable
+fun MusicTagEditorTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    // 跟随系统壁纸的 Monet 动态配色，深浅色自动切换
+    val colorScheme = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = ExpressiveTypography,
+        content = content,
+    )
+}
+
+/**
+ * 表现力排版：在 Material3 默认排版基础上加大字号、加重字重、收紧字距，
+ * 视觉上接近 M3 Expressive 的 emphasized 样式（不依赖内部 API）。
+ */
+private val base = Typography()
+
+val ExpressiveTypography = Typography(
+    displayLarge = base.displayLarge,
+    displayMedium = base.displayMedium,
+    displaySmall = base.displaySmall,
+    // 标题类统一加重：列表标题 / 页面大标题更有存在感
+    headlineLarge = base.headlineLarge,
+    headlineMedium = base.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+    headlineSmall = base.headlineSmall,
+    titleLarge = base.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+    titleMedium = base.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+    titleSmall = base.titleSmall,
+    bodyLarge = base.bodyLarge,
+    bodyMedium = base.bodyMedium,
+    bodySmall = base.bodySmall,
+    labelLarge = base.labelLarge,
+    labelMedium = base.labelMedium,
+    labelSmall = base.labelSmall,
+)
