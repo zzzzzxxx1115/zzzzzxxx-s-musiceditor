@@ -102,14 +102,14 @@ storeFile = file("zxapp.keystore")
 // 密钥库的访问密码
 // 注意：此处为明文写入构建脚本，存在泄露风险。建议改为从 local.properties
 // 或环境变量中读取，避免密码随代码一起提交
-storePassword = "111515"
+storePassword = "*"
 
 // 密钥别名：密钥库中具体某一把密钥的名称
-keyAlias = "zxapp"
+keyAlias = "*"
 
 // 密钥密码：访问该别名对应私钥的密码
 // 同样存在明文风险，建议与 storePassword 一样externalize
-keyPassword = "111515"
+keyPassword = "*"
 
 // 是否启用 V1 签名（JAR 签名方案）
 // 设为 false：V1 方案安全性较低，且仅为兼容 Android 7.0 之前的系统
