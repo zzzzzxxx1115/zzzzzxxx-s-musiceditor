@@ -65,11 +65,11 @@ android {
             // Keystore 文件路径（模块根目录下）
             storeFile = file("zxapp.keystore")
             // Keystore 密码
-            storePassword = "111515"
+            storePassword = "***"
             // 密钥别名
-            keyAlias = "zxapp"
+            keyAlias = "***"
             // 密钥密码
-            keyPassword = "111515"
+            keyPassword = "***"
             // 禁用 V1 签名（JAR 签名，安全性较低）
             enableV1Signing = false
             // 启用 V2 签名（APK 签名方案 v2，Android 7.0+）
