@@ -6,6 +6,7 @@
     <string name="back">Back</string>
     <string name="search">Search</string>
     <string name="menu">Menu</string>
+    <string name="test_crash_button">error</string>
     <string name="album_cover">Album cover</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="unknown_album">Unknown album</string>

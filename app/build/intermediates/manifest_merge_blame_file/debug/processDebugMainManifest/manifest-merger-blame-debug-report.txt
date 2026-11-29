@@ -6,8 +6,8 @@
 6-->
 7<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 8    package="myzxapp2.music_editor"
-9    android:versionCode="29932552"
-10    android:versionName="1.1_beta_20261129_115232" >
+9    android:versionCode="29932581"
+10    android:versionName="1.1_beta_20261129_122109" >
 11
 12    <uses-sdk
 12-->INJECTED
