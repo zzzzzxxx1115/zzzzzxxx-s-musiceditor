@@ -18,13 +18,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.DirEntry
 import myzxapp2.music_editor.data.EditableTag
 import myzxapp2.music_editor.data.MusicFile
 import myzxapp2.music_editor.data.MusicRepository
 import myzxapp2.music_editor.data.OnlineTagSearch
+import myzxapp2.music_editor.R
 import myzxapp2.music_editor.data.SaveRequest
 import myzxapp2.music_editor.util.LogWriter
+import myzxapp2.music_editor.util.Strs
 import java.io.File
 
 /**
@@ -81,6 +84,15 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 当前目录的原始条目列表（文件夹 + 音频文件，音频渐进补全标签）。 */
     private val _entries = MutableStateFlow<List<DirEntry>>(emptyList())
+
+    /**
+     * 允许上屏的【音频条目数】上限（分页游标）。
+     *
+     * - 设置里「一次性加载全部」= 开 → Int.MAX_VALUE（不分页）；
+     * - 关 → 从 [PAGE_SIZE] 起步，滑到底部由 [loadMoreMusic] 每次 +PAGE_SIZE。
+     * 文件夹不计入，永远全部显示。
+     */
+    private val _audioLimit = MutableStateFlow(Int.MAX_VALUE)
 
     /** 当前目录内的过滤关键词（只影响显示，不影响磁盘）。 */
     val query = MutableStateFlow("")
@@ -285,22 +297,29 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
             }.toMutableList()
             _entries.value = acc
             // 仅解析"还没有结果"的行（新增文件 / 内容变过的文件）
-            val parseIdx = acc.withIndex()
-                .filter { !it.value.isDirectory && it.value.music == null }
-                .map { it.index }
-            if (parseIdx.isEmpty()) { _uiState.value = UiState.Ready; return@launch }
-            var lastFlush = 0L
-            var done = 0
-            parseIdx.chunked(8).forEach { batch ->
-                val results = MusicRepository.readMusicFiles(batch.map { acc[it].file })
-                batch.forEachIndexed { i, idx -> acc[idx] = acc[idx].copy(music = results[i]) }
-                done += batch.size
-                val now = android.os.SystemClock.elapsedRealtime()
-                if (done == batch.size || done == parseIdx.size || now - lastFlush >= 200L) {
-                    lastFlush = now
-                    _entries.value = acc.toList()
-                }
+            val allAudio = acc.withIndex().filter { !it.value.isDirectory }.map { it.index }
+            // 【分页模式】磁盘变了要重算快照与游标：只解析已放行范围内的行
+            if (!AppSettingsStore.loadAllAtOnce) {
+                val limit = _audioLimit.value
+                var seen = 0
+                // 只补"已放行范围内、且还没有解析结果"的行
+                val inPage = acc.withIndex()
+                    .filter { !it.value.isDirectory }
+                    .filter { seen++; seen <= limit }
+                    .map { it.index }
+                    .filter { acc[it].music == null }
+                pagedEntries = acc
+                allAudioIndexes = allAudio
+                parsedCount = minOf(limit, allAudio.size)
+                parseWithin(inPage)
+                refreshHasMore()
+                _uiState.value = UiState.Ready
+                return@launch
             }
+            val parseIdx = allAudio.filter { acc[it].music == null }
+            if (parseIdx.isEmpty()) { _uiState.value = UiState.Ready; return@launch }
+            pagedEntries = acc
+            parseWithin(parseIdx)
             _uiState.value = UiState.Ready
         }
     }
@@ -317,8 +336,18 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
      * 排序保持仓库层给定的"文件夹在前 + 名称字典序"。
      */
     val visibleEntries: StateFlow<List<DirEntry>> =
-        combine(_entries, query) { entries, q ->
-            if (q.isBlank()) entries else entries.filter { e ->
+        combine(_entries, query, _audioLimit) { entries, q, limit ->
+            if (q.isBlank()) {
+                // 分页模式：只放行前 limit 条音频（文件夹不受限）
+                if (limit == Int.MAX_VALUE) entries
+                else {
+                    var audioSeen = 0
+                    entries.filter { e ->
+                        if (e.isDirectory) true
+                        else { audioSeen++; audioSeen <= limit }
+                    }
+                }
+            } else entries.filter { e ->
                 if (e.isDirectory) {
                     e.file.name.contains(q, ignoreCase = true)
                 } else {
@@ -332,11 +361,6 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    init {
-        // 启动即检查权限；有权限则恢复上次目录
-        refreshPermissionAndRestore()
-    }
 
     // ------------------------------------------------------------------
     // 权限 & 目录恢复
@@ -385,6 +409,16 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         startWatching(dir)
 
         loadJob?.cancel()
+        // 目录换代：让上一目录遗留的分页协程自行退出（见 dirGen 说明）
+        dirGen++
+        // 换目录先重置分页状态
+        allAudioIndexes = emptyList()
+        pagedEntries = emptyList()
+        parsedCount = 0
+        _audioLimit.value = Int.MAX_VALUE
+        _hasMore.value = false
+        _pagedStat.value = null
+        _loadingMore.value = false
         loadJob = viewModelScope.launch {
             _uiState.value = UiState.Loading(0, 0)
             // 第一步：只列这一层（毫秒级，不递归）
@@ -395,36 +429,206 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.value = UiState.Ready
                 return@launch
             }
-            // 第二步：分批并发解析音频标签，边解析边上屏
-            _uiState.value = UiState.Loading(0, audioIndexes.size)
-            val acc = entries.toMutableList()
-            // 【性能】按时间节流刷新 + 8 条一批并发读取：
-            // 原来逐条串行读（MP4 每条都要起 MediaMetadataRetriever），
-            // 加载期长、全列表刷新次数多，滑动必卡。现在一批 8 条
-            // 并发读（仓库内部再 4 路并发 IO），最多每 200ms 上屏一次。
-            var lastFlush = 0L
-            var doneCount = 0
-            audioIndexes.chunked(8).forEach { batch ->
-                val results = MusicRepository.readMusicFiles(
-                    batch.map { entries[it].file }
-                )
-                batch.forEachIndexed { i, idx ->
-                    acc[idx] = acc[idx].copy(music = results[i])
-                }
-                doneCount += batch.size
+            // 记下全量音频索引 + 本次快照，供"滑到底部"续读下一批
+            allAudioIndexes = audioIndexes
+            pagedEntries = entries
+            // 「一次性加载全部」= 开 → 首批即全量（旧行为）；关 → 首批 PAGE_SIZE
+            val paged = !AppSettingsStore.loadAllAtOnce
+            _audioLimit.value = if (paged) PAGE_SIZE else Int.MAX_VALUE
+            parseUpTo(if (paged) PAGE_SIZE else audioIndexes.size)
+            refreshHasMore()
+            LogWriter.log(
+                "DIR",
+                "目录加载：${dir.absolutePath}，音乐 ${audioIndexes.size} 首" +
+                    if (paged) "（分页模式，首批 ${minOf(PAGE_SIZE, audioIndexes.size)}）" else "（一次性全部）",
+            )
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 分页加载（设置项「一次性加载全部音乐文件」= 关 时生效）
+    // ------------------------------------------------------------------
+
+    private companion object {
+        /** 分页模式下的单批大小。 */
+        const val PAGE_SIZE = 100
+    }
+
+    /** 当前目录里全部音频的下标（进入目录时的快照）。 */
+    private var allAudioIndexes: List<Int> = emptyList()
+
+    /** allAudioIndexes 对应的条目快照（解析按它取 File，避免被后续更新干扰）。 */
+    private var pagedEntries: List<DirEntry> = emptyList()
+
+    /** 已派发解析的音频条数（分页游标：前 parsedCount 条已处理）。 */
+    private var parsedCount = 0
+
+    /**
+     * 目录代数：每次 openDirectory 自增。
+     *
+     * 【为什么需要】[loadMoreMusic] 用的是【独立】协程（不在 loadJob 里），
+     * `loadJob?.cancel()` 取消不到它。于是"上一批还在解析时切了目录"会留下
+     * 一个孤儿协程：它按旧快照写 _entries / _uiState，还会把已经切到新目录的
+     * `_loadingMore` 打成 true 后再也没人置回 —— 表现就是列表底部
+     * 「正在加载…」进度条一直挂着不消失。解析循环里用本代数控早退。
+     */
+    private var dirGen = 0
+
+    private val _loadingMore = MutableStateFlow(false)
+    /** 正在加载下一批（列表底部转圈）。 */
+    val loadingMore: StateFlow<Boolean> = _loadingMore
+
+    private val _hasMore = MutableStateFlow(false)
+    /** 是否还有未加载的分页数据（决定底部提示/监听是否生效）。 */
+    val hasMoreMusic: StateFlow<Boolean> = _hasMore
+    private val _pagedStat = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** 分页统计：已加载条数 / 本目录音频总数；全量模式为 null。 */
+    val pagedStat: StateFlow<Pair<Int, Int>?> = _pagedStat
+
+    /**
+     * 启动即检查权限；有权限则恢复上次目录。
+     *
+     * 【必须放在类的最末尾 —— 曾经闪退的根因】
+     * Kotlin 的 init 块与属性初始化器是【按源码书写顺序】依次执行的。
+     * 本块原先写在 visibleEntries（第 363 行）之后，而下面这几个分页字段
+     * （allAudioIndexes / pagedEntries / parsedCount / _loadingMore /
+     * _hasMore / _pagedStat）在第 455 行之后才初始化。
+     * 于是构造期间 init → refreshPermissionAndRestore() → openDirectory()
+     * 里给 `_hasMore.value = false`、`pagedEntries = emptyList()` 赋值时，
+     * 这些字段还是 null（MutableStateFlow 主构造器参数被判定"可空接收者"
+     * 后不会插 null 检查，直接在 null 上取属性）→
+     *   java.lang.NullPointerException: Object.getClass() on null
+     *   at MusicViewModel.<init> → 表现为 "Cannot create an instance of
+     *   class MusicViewModel"，Activity 还没起就崩 → 闪退。
+     *
+     * 也正因为崩在构造里，才出现"只有第二次进入才崩"的假象：
+     * 无权限时 refreshPermissionAndRestore 提前 return，压根不调
+     * openDirectory，所以不会崩；一旦记住权限（或上次目录已写入 prefs），
+     * 构造期就会走到那些 null 字段。与 release/混淆无关，debug 同样崩。
+     */
+    init {
+        refreshPermissionAndRestore()
+    }
+
+    /**
+     * 通用解析循环：解析 [idxList] 里的行（原地补 music），8 条一批并发、
+     * 最多每 200ms 上屏一次。openDirectory 的分页路径与目录监听 diff 都用它。
+     */
+    private suspend fun parseWithin(idxList: List<Int>) {
+        if (idxList.isEmpty()) return
+        val acc = _entries.value.toMutableList()
+        var lastFlush = 0L
+        var done = 0
+        idxList.chunked(8).forEach { batch ->
+            val results = MusicRepository.readMusicFiles(batch.map { acc[it].file })
+            batch.forEachIndexed { i, idx -> acc[idx] = acc[idx].copy(music = results[i]) }
+            done += batch.size
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (done == batch.size || done == idxList.size || now - lastFlush >= 200L) {
+                lastFlush = now
+                _entries.value = acc.toList()
+            }
+        }
+    }
+
+    /** 重算「还有更多」标记。 */
+    private fun refreshHasMore() {
+        val paged = !AppSettingsStore.loadAllAtOnce
+        _hasMore.value = paged && parsedCount < allAudioIndexes.size
+        _pagedStat.value =
+            if (paged && allAudioIndexes.isNotEmpty()) parsedCount to allAudioIndexes.size else null
+    }
+
+    /**
+     * 解析到第 [target] 条为止（增量：只补 parsedCount..target 这段）。
+     * 沿用既有的「8 条一批并发 + 200ms 节流上屏」策略。
+     */
+    private suspend fun parseUpTo(target: Int) {
+        val entries = pagedEntries
+        val total0 = allAudioIndexes.size
+        // 本次解析所属的目录代数（进入时快照，循环里比对）
+        val gen = dirGen
+        val from = parsedCount.coerceIn(0, total0)
+        val to = minOf(target, total0)
+        if (from >= to) {
+            parsedCount = maxOf(parsedCount, to)
+            refreshHasMore()
+            _uiState.value = UiState.Ready
+            return
+        }
+        // 【封面消失的根因】
+        // pagedEntries 是 listDirectory 刚列出的【原始快照】——里面所有音频的
+        // music 都是 null，且 openDirectory 赋值后再没同步过解析成果。
+        // 原先续载下一批时以它为底（前 100 条全 null），只补 100..200，
+        // 末尾又整表覆盖 _entries → 上一批已解析好的标签/封面被抹掉。
+        //
+        // 修法：仍按【快照的下标】索引（allAudioIndexes 是相对快照的，换底会越界），
+        // 但把【当前上屏列表里已解析好的 music】按路径回填到底表上，
+        // 这样新批只覆盖自己那一段，之前批次的成果原样保留。
+        val parsed = HashMap<String, MusicFile>()
+        for (e in _entries.value) {
+            if (!e.isDirectory) e.music?.let { parsed[e.file.absolutePath] = it }
+        }
+        val acc = entries.map { e ->
+            if (e.isDirectory) e
+            else parsed[e.file.absolutePath]?.let { e.copy(music = it) } ?: e
+        }.toMutableList()
+        val slice = allAudioIndexes.subList(from, to)
+        // 首批由 uiState.Loading 驱动【整屏面板 + 纱幕】；续载由 loadingMore
+        // 驱动【整屏面板 + 底部 footer】。两条通道互不重叠，所以 loadingMore
+        // 只在续载时置真，避免首批同时出现两处转圈。
+        val firstBatch = from == 0
+        _loadingMore.value = !firstBatch
+        if (firstBatch) _uiState.value = UiState.Loading(0, to)
+        var lastFlush = 0L
+        var done = 0
+        val total = slice.size
+        try {
+            slice.chunked(8).forEach { batch ->
+                // 目录已换代（openDirectory 重入）：旧快照的解析立刻作废，
+                // 不再写 _entries / _uiState，避免污染新目录的列表与进度态。
+                if (dirGen != gen) return@forEach
+                val results = MusicRepository.readMusicFiles(batch.map { entries[it].file })
+                batch.forEachIndexed { i, idx -> acc[idx] = acc[idx].copy(music = results[i]) }
+                done += batch.size
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (doneCount == batch.size ||
-                    doneCount == audioIndexes.size ||
-                    now - lastFlush >= 200L
-                ) {
+                if (done == batch.size || done == total || now - lastFlush >= 200L) {
                     lastFlush = now
                     _entries.value = acc.toList()
-                    _uiState.value = UiState.Loading(doneCount, audioIndexes.size)
+                    if (firstBatch) _uiState.value = UiState.Loading(done, to)
+                    else {
+                        // 续载期间实时刷新"已解析/总数"：整屏进度面板与顶栏副标题
+                        // 都读这个值，否则续载时面板只能显示上批结束的旧数字。
+                        _pagedStat.value = (from + done) to total0
+                    }
                 }
             }
-            _uiState.value = UiState.Ready
-            LogWriter.log("DIR", "目录加载完成：${dir.absolutePath}，音乐 ${audioIndexes.size} 首")
+            // 只有仍属于当前目录时才收尾（否则会把新目录的状态改错）
+            if (dirGen == gen) {
+                parsedCount = to
+                refreshHasMore()
+                _uiState.value = UiState.Ready
+            }
+        } finally {
+            // 【关键】无论正常跑完、中途作废还是抛异常，都必须清掉底部转圈标志，
+            // 否则 footer 的「正在加载…」会永久残留（本次要修的 bug 之一）。
+            // 作废场景不用管：那时 openDirectory 已把 _loadingMore 重置过。
+            if (dirGen == gen) _loadingMore.value = false
         }
+    }
+
+    /**
+     * 列表滑到最底部时由 UI 调用：放行并解析下一批 [PAGE_SIZE] 条。
+     * 「一次性加载全部」开着 / 已全部加载 / 正在解析时直接忽略。
+     */
+    fun loadMoreMusic() {
+        if (AppSettingsStore.loadAllAtOnce) return
+        // 整屏首批还在跑时不再叠一层分页（防重入；此时 loadingMore 恒为 false）
+        if (_uiState.value is UiState.Loading) return
+        if (_loadingMore.value) return
+        if (parsedCount >= allAudioIndexes.size) return
+        _audioLimit.value = _audioLimit.value + PAGE_SIZE
+        viewModelScope.launch { parseUpTo(parsedCount + PAGE_SIZE) }
     }
 
     /** 返回上一层目录；已在存储根则返回 false（Activity 据此决定是否退出应用）。 */
@@ -478,9 +682,9 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) {
                 // 原地移除该条目（不重新列目录，保持滚动位置）
                 _entries.update { list -> list.filter { it.file.absolutePath != path } }
-                message.value = "已删除「${target.name}」"
+                message.value = Strs.get(R.string.msg_deleted, target.name)
             } else {
-                message.value = "删除失败：${target.name}"
+                message.value = Strs.get(R.string.msg_delete_failed, target.name)
             }
             onDone(ok)
         }
@@ -493,7 +697,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     fun renameFile(path: String, newName: String, onDone: (Boolean) -> Unit = {}) {
         val name = newName.trim()
         if (name.isBlank() || name.contains('/')) {
-            message.value = "文件名无效"
+            message.value = Strs.get(R.string.msg_invalid_name)
             onDone(false)
             return
         }
@@ -502,7 +706,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
                 ?: File(path)
             val renamed = MusicRepository.renameFile(old, name)
             if (renamed == null) {
-                message.value = "重命名失败（同名文件已存在或无权限）"
+                message.value = Strs.get(R.string.msg_rename_failed)
                 onDone(false)
                 return@launch
             }
@@ -517,7 +721,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            message.value = "已重命名为「${renamed.name}」"
+            message.value = Strs.get(R.string.msg_renamed, renamed.name)
             onDone(true)
         }
     }
@@ -540,11 +744,14 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
                         if (!e.isDirectory && e.file.absolutePath == path) e.copy(music = updated) else e
                     }
                 }
-                message.value = "已保存「${updated.displayTitle}」"
+                message.value = Strs.get(R.string.msg_saved, updated.displayTitle)
                 onSaved()
             }.onFailure { e ->
                 LogWriter.logError("SAVE 失败：$path", e)
-                message.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+                message.value = Strs.get(
+                    R.string.msg_save_failed,
+                    e.message ?: e.javaClass.simpleName,
+                )
             }
             saving.value = false
         }

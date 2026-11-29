@@ -1,0 +1,19 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.ComposeEmptyActivity" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+    启动屏主题（androidx.core:core-splashscreen）。
+    在 MainActivity.onCreate 里 installSplashScreen() 生效：
+    API 31+ 走系统原生 splash，更低版本由本库画等价界面。
+    postSplashScreenTheme 指回应用真正主题，splash 结束后自动切换。
+    保留时间：条件为"列表首批数据还没就绪"，见 MainActivity.splashVisible。
+    -->
+    <style name="Theme.AppSplash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.ComposeEmptyActivity</item>
+    </style>
+
+
+
+</resources>

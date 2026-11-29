@@ -59,12 +59,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import myzxapp2.music_editor.R
 import myzxapp2.music_editor.data.OnlineTagSearch
+import myzxapp2.music_editor.data.OnlineTagSearch.TagSource
 import myzxapp2.music_editor.ui.MusicViewModel
+
+/** 数据源显示名（文案在 strings.xml，枚举只带资源 ID）。 */
+@Composable
+private fun TagSource.labelRes(): String = stringResource(resId)
+
+/** 结果徽标：把在线结果里的 source 串（含可能的 " · Album" 后缀）本地化。 */
+@Composable
+private fun sourceBadge(raw: String): String {
+    val hit = TagSource.entries.firstOrNull {
+        raw == it.label || raw.startsWith(it.label + " · ")
+    } ?: return raw
+    return hit.labelRes() + raw.removePrefix(hit.label)
+}
 
 /**
  * ============================================================================
@@ -110,19 +126,22 @@ fun OnlineSearchScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "联网匹配标签",
+                        stringResource(R.string.online_match_title),
                         style = MaterialTheme.typography.titleLargeEmphasized,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            stringResource(R.string.back),
+                        )
                     }
                 },
                 actions = {
                     Text(
                         // 顶部显示当前生效的数据源
-                        source.label,
+                        source.labelRes(),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(end = 16.dp),
@@ -151,7 +170,7 @@ fun OnlineSearchScreen(
                 OutlinedTextField(
                     value = keyword,
                     onValueChange = { keyword = it },
-                    label = { Text("歌名 / 艺术家") },
+                    label = { Text(stringResource(R.string.search_field_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -172,7 +191,7 @@ fun OnlineSearchScreen(
                     if (searching) {
                         CircularWavyProgressIndicator(Modifier.size(24.dp))
                     } else {
-                        Icon(Icons.Rounded.Search, "搜索")
+                        Icon(Icons.Rounded.Search, stringResource(R.string.search))
                     }
                 }
             }
@@ -187,7 +206,7 @@ fun OnlineSearchScreen(
                     FilterChip(
                         selected = source == s,
                         onClick = { viewModel.selectSource(s) },
-                        label = { Text(s.label) },
+                        label = { Text(s.labelRes()) },
                         enabled = !searching,
                     )
                 }
@@ -205,7 +224,7 @@ fun OnlineSearchScreen(
             // ---- 结果计数（参考应用列表顶部有结果统计） ----
             if (results.isNotEmpty()) {
                 Text(
-                    "共 ${results.size} 条结果，点击任意一条填入标签和封面",
+                    stringResource(R.string.results_count, results.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
@@ -249,12 +268,12 @@ fun OnlineSearchScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "没有匹配结果",
+                                stringResource(R.string.no_results),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                "换个关键词试试（如只搜歌名，或加上歌手）",
+                                stringResource(R.string.no_results_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -298,7 +317,7 @@ private fun SearchResultCard(
                 if (result.thumbnailUrl.isNotBlank()) {
                     AsyncImage(
                         model = result.thumbnailUrl,
-                        contentDescription = "封面预览",
+                        contentDescription = stringResource(R.string.cover_preview),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -326,19 +345,19 @@ private fun SearchResultCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 // 第三行：专辑 · 年份 · 音轨号（信息量对齐参考应用）
+                // 分隔符与"音轨"前缀都是可视文本，走 strings.xml
+                val sep = " · "
+                val trackPart = if (result.trackCount > 0)
+                    stringResource(R.string.track_badge_of_total, result.track, result.trackCount)
+                else stringResource(R.string.track_badge, result.track)
                 Text(
-                    buildString {
-                        if (result.album.isNotBlank()) append(result.album)
-                        if (result.year.isNotBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            append(result.year)
-                        }
-                        if (result.track.isNotBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            append("音轨 ").append(result.track)
-                            if (result.trackCount > 0) append("/").append(result.trackCount)
-                        }
-                    },
+                    // 第三项可能为 null（track 为空时不显示音轨），显式声明成
+                    // List<String?>，先 filterNotNull 再过滤空串，避免可空调用。
+                    listOf<String?>(
+                        result.album,
+                        result.year,
+                        result.track.takeIf { it.isNotBlank() }?.let { trackPart },
+                    ).filterNotNull().filter { it.isNotBlank() }.joinToString(sep),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                     maxLines = 1,
@@ -353,7 +372,7 @@ private fun SearchResultCard(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Text(
-                        result.source,
+                        sourceBadge(result.source),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -363,7 +382,7 @@ private fun SearchResultCard(
                 // "填入"动作图标：标签+封面一起拿下来
                 Icon(
                     Icons.Rounded.CloudDownload,
-                    contentDescription = "填入这条结果",
+                    contentDescription = stringResource(R.string.fill_this_result),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
                 )

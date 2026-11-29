@@ -42,6 +42,7 @@ object AppSettingsStore {
     private const val KEY_ITUNES_COUNTRY = "itunes_country"
     private const val KEY_LRC_CONNECTOR = "lyric_translation_connector"
     private const val KEY_SCRIM_MODE = "loading_scrim_mode"
+    private const val KEY_LOAD_ALL = "load_all_at_once"
 
     private lateinit var prefs: SharedPreferences
 
@@ -92,6 +93,18 @@ object AppSettingsStore {
         private set
 
     /**
+     * 是否【一次性加载全部】音乐文件的标签。
+     *
+     * - true（默认）：进入目录就把这一层所有音频解析完（老行为）；
+     * - false：每次只解析 100 个，列表滑到最底部再解析下一批
+     *   —— 超大目录（几百上千首）首屏秒开，内存与 IO 压力都更小。
+     *
+     * 见 MusicViewModel.PAGE_SIZE / loadMoreMusic()。
+     */
+    var loadAllAtOnce by mutableStateOf(true)
+        private set
+
+    /**
      * 初始化（幂等）。由 [myzxapp2.music_editor.MusicApplication] 在 onCreate 里调用。
      *
      * @param context 任意 Context（内部只取 applicationContext，不会泄漏 Activity）
@@ -108,6 +121,7 @@ object AppSettingsStore {
         itunesCountry = prefs.getString(KEY_ITUNES_COUNTRY, "auto") ?: "auto"
         lyricTranslationConnector = prefs.getString(KEY_LRC_CONNECTOR, " / ") ?: " / "
         loadingScrimMode = ScrimMode.from(prefs.getString(KEY_SCRIM_MODE, null))
+        loadAllAtOnce = prefs.getBoolean(KEY_LOAD_ALL, true)
     }
 
     /**
@@ -166,29 +180,40 @@ object AppSettingsStore {
         loadingScrimMode = value
         persist { it.putString(KEY_SCRIM_MODE, value.name) }
     }
+
+    /**
+     * 改「一次性加载全部音乐文件」后需要重新解析才能看到效果，
+     * 由调用方（设置页）负责触发重扫当前目录。
+     */
+    fun applyLoadAllAtOnce(value: Boolean) {
+        loadAllAtOnce = value
+        persist { it.putBoolean(KEY_LOAD_ALL, value) }
+    }
 }
 
 /**
  * 列表加载期间的遮罩方案（设置页「加载遮罩」三选一）。
  *
- * @param label      界面上显示的中文名
- * @param subtitle   设置页里的说明文案
+ * 文案（名称 + 说明）统一放 res/values/strings.xml，
+ * 由 SettingsScreen.kt 里的 labelRes() / subtitleRes() 扩展取，
+ * data 层不持有资源 ID、也不依赖 Context。
  */
-enum class ScrimMode(val label: String, val subtitle: String) {
+enum class ScrimMode {
     /**
      * 半透明纱幕：纯色 surface.copy(alpha) 盖一层，
      * GPU 只做一次混合，开销≈0（默认，最稳）。
+     * 名称/说明文案在 strings.xml（scrim_translucent / _sub），由 SettingsScreen 取。
      */
-    TRANSLUCENT("半透明纱幕", "纯色压暗，零性能开销（推荐）"),
+    TRANSLUCENT,
 
     /**
      * RenderEffect 高斯模糊：视觉最好，但列表每帧都要离屏渲染 + 模糊，
-     * 大目录滑动会掉帧（minSdk 36，API 31+ 可用，无需兼容分支）。
+     * 大目录滑动会掉帧（minSdk 31，RenderEffect 恰好 API 31+ 可用，无需兼容分支）。
      */
-    BLUR("高斯模糊", "RenderEffect 实时模糊，更好看但更吃 GPU"),
+    BLUR,
 
     /** 不遮罩：列表照常显示，只保留中间的加载面板。 */
-    NONE("不遮罩", "仅显示加载面板，列表不加任何覆盖层"),
+    NONE,
     ;
 
     companion object {
@@ -200,13 +225,12 @@ enum class ScrimMode(val label: String, val subtitle: String) {
 
 /**
  * 深色主题模式（对应参考应用 dark_theme 的 FollowSystem / Off / On 三项）。
- *
- * @param label 界面上显示的中文名
+ * 显示名在 strings.xml（theme_follow_system / theme_light / theme_dark）。
  */
-enum class ThemeMode(val label: String) {
-    FOLLOW_SYSTEM("跟随系统"),
-    LIGHT("浅色"),
-    DARK("深色"),
+enum class ThemeMode {
+    FOLLOW_SYSTEM,
+    LIGHT,
+    DARK,
     ;
 
     companion object {

@@ -6,6 +6,9 @@ import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,6 +77,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,15 +86,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import myzxapp2.music_editor.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
 import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.DirEntry
 import myzxapp2.music_editor.data.ScrimMode
@@ -120,6 +131,9 @@ import java.io.File
  *  7. 音乐行右侧用**扩展名**（MP3 / FLAC…）替代原来的警告感叹号；
  *  8. 封面缩略图：有内嵌封面直接用，没有则用动态取色的深色占位块。
  *
+ * 副标题（目录统计）**不限行数**：文本有多长就显示多少行，不再截断。
+ * 顶栏高度由 onSizeChanged 实测，列表顶部留白随副标题行数自适应。
+ *
  * @param onOpenFile     点击音频文件回调（携带绝对路径，导航到编辑页）
  * @param onOpenSettings 打开设置页
  */
@@ -138,9 +152,43 @@ fun MusicListScreen(
     val entries by viewModel.visibleEntries.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val currentDir by viewModel.currentDir.collectAsStateWithLifecycle()
-
+    // 分页加载（设置「一次性加载全部」= 关）：底部提示 + 防重入标志
+    val hasMore by viewModel.hasMoreMusic.collectAsStateWithLifecycle()
+    val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
+    val pagedStat by viewModel.pagedStat.collectAsStateWithLifecycle()
     // 列表状态：滑动中要自动收起顶栏里的搜索框
     val listState = rememberLazyListState()
+
+    // ------------------------------------------------------------------
+    // 切目录（进入子目录 / ↑返回上一层）的整屏弹簧动效
+    //
+    // 【为什么不用 AnimatedContent】AnimatedContent 在转场期间会同时存在
+    // 两个列表槽位，而两处都要挂同一个 LazyListState（一个 state 不能同时
+    // 绑两个 LazyLayout，会直接抛异常/丢滚动位置）。所以改成给内容容器
+    // 挂一层 graphicsLayer，用 Animatable 弹一次，列表实例始终只有一个。
+    // ------------------------------------------------------------------
+    val dirKey = currentDir.absolutePath
+    var lastDirKey by remember { mutableStateOf(dirKey) }
+    /** 1 = 进入更深层（内容自下而上弹入）；-1 = 返回上一层（自上而下）。 */
+    var dirSpringSign by remember { mutableIntStateOf(1) }
+    val dirSpring = remember { Animatable(0f) }
+
+    LaunchedEffect(dirKey) {
+        // 方向判定：新路径是旧路径的前缀（且更短）= 在往上走
+        dirSpringSign = if (dirKey.length < lastDirKey.length &&
+            lastDirKey.startsWith(dirKey)
+        ) -1 else 1
+        lastDirKey = dirKey
+        // 换目录一律回到顶部（否则上层目录会停在上次浏览的下标处）
+        listState.scrollToItem(0)
+        // 从 1（=起始位移）弹回 0；spring 参数偏"有轻微回弹"的表现力手感
+        dirSpring.snapTo(1f)
+        dirSpring.animateTo(
+            0f,
+            spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        )
+    }
+
 
     // 顶栏搜索框是否展开
     var searchOpen by remember { mutableStateOf(false) }
@@ -152,9 +200,22 @@ fun MusicListScreen(
     val sheetState = rememberModalBottomSheetState()
 
     val isRoot = viewModel.isAtRoot()
-    val dirTitle = if (isRoot) "内部存储" else currentDir.name
+    val rootLabel = stringResource(R.string.root_dir)
+    val openingDir = stringResource(R.string.opening_dir)
+    val permTitle = stringResource(R.string.perm_title)
+    val dirTitle = if (isRoot) rootLabel else currentDir.name
 
     val loading = uiState is MusicViewModel.UiState.Loading
+    // ------------------------------------------------------------------
+    // 整屏进度面板的可见条件：首批解析（Loading）与「滑到底部的分页续载」
+    // 一律照常显示 —— 只要还在解析就有反馈。
+    //
+    // 之前那个 bug 不是"显示了"，而是"一直显示"：loadMoreMusic 起的是独立
+    // 协程，切目录时取消不掉，_loadingMore 被孤儿协程打成 true 后再没人置回，
+    // 于是面板/底部转圈永久挂着。根因已在 MusicViewModel（dirGen + finally）
+    // 修掉：解析结束/作废/异常都保证 loadingMore 归位。
+    // ------------------------------------------------------------------
+    val showPanel = loading || loadingMore
     // 遮罩方案由设置决定（外观 → 加载遮罩）：
     //   TRANSLUCENT = 半透明纱幕（默认，开销≈0）
     //   BLUR        = RenderEffect 高斯模糊（好看；每帧离屏渲染，大列表会掉帧，
@@ -184,7 +245,18 @@ fun MusicListScreen(
         }
     }
 
-    // 列表一开始滑动就收起搜索框（并清掉焦点/键盘）
+    // 改了「一次性加载全部音乐文件」同样要重扫才生效
+    // （开→一次读全部；关→回到首批 100 条 + 滑到底续读）。
+    var loadAllSettingInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(AppSettingsStore.loadAllAtOnce) {
+        if (!loadAllSettingInitialized) {
+            loadAllSettingInitialized = true
+        } else {
+            viewModel.refresh()
+        }
+    }
+
+    // 列表一开始滑动就收起搜索框（并清焦点/键盘）
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
             if (scrolling && searchOpen) {
@@ -193,9 +265,13 @@ fun MusicListScreen(
             }
         }
     }
-
     // 1px 分割线：把物理 1px 换算成 dp（Compose 里厚度单位是 Dp）
     val hairline = with(density) { 1.toDp() }
+
+    // 顶栏实测高度（px，含状态栏与展开的搜索框）——用于让列表滚到顶栏之下
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeight = with(density) { topBarHeightPx.toDp() }
+
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -204,14 +280,26 @@ fun MusicListScreen(
         topBar = {
             // ------------------------------------------------------------
             // 静态顶栏：返回(↑) + 标题 + 搜索 + 菜单，下方 1px 分割线
+            //
+            // 【半透明】背景用 surfaceContainer.copy(alpha=0.82f)，同时
+            // 用 onSizeChanged 量出顶栏总高（含状态栏 + 展开的搜索框），
+            // 再把它作为列表的顶部 contentPadding —— 于是列表能滚到顶栏
+            // 底下、隔着纱幕透出来。onSizeChanged 必须排在 padding 之前
+            // （外侧），量到的才是包含 insets 的完整高度。
             // ------------------------------------------------------------
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    // 内容区已铺满整屏（列表会滚到顶栏底下），用 zIndex 保证
+                    // 半透明顶栏始终画在列表之上，不被内容盖住。
+                    .zIndex(1f)
+                    .onSizeChanged { topBarHeightPx = it.height }
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                    )
                     .statusBarsPadding()
                     // 状态栏下方再留 16dp（原 10dp + 6dp），顶栏内容不贴边
-                    .padding(top = 16.dp),
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -224,7 +312,7 @@ fun MusicListScreen(
                         IconButton(onClick = { viewModel.goUp() }) {
                             Icon(
                                 Icons.Rounded.ArrowUpward,
-                                contentDescription = "上一层目录",
+                                contentDescription = stringResource(R.string.cd_parent_dir),
                             )
                         }
                     } else {
@@ -243,20 +331,32 @@ fun MusicListScreen(
                         )
                         val stat = when (val s = uiState) {
                             is MusicViewModel.UiState.Loading ->
-                                if (s.total == 0) "正在打开目录…" else "读取标签 ${s.done}/${s.total}"
+                                if (s.total == 0) openingDir
+                                else stringResource(R.string.reading_tags, s.done, s.total)
                             MusicViewModel.UiState.Ready -> {
                                 val dirs = entries.count { it.isDirectory }
                                 val songs = entries.count { !it.isDirectory }
-                                "$dirs 个文件夹 · $songs 首音乐"
+                                val base = stringResource(R.string.dir_stat, dirs, songs)
+                                // 先存局部变量：pagedStat 是委托属性，智能转换取不到
+                                val stat = pagedStat
+                                // 续载进行中：副标题直接报"读取标签 x/y"（与整屏面板同源）
+                                if (loadingMore && stat != null)
+                                    stringResource(R.string.reading_tags, stat.first, stat.second)
+                                else {
+                                    // 分页模式下额外显示「已加载 x / 共 y」
+                                    val paged = if (stat != null && stat.second > songs)
+                                        stringResource(R.string.dir_stat_paged, stat.first, stat.second)
+                                    else ""
+                                    base + paged
+                                }
                             }
-                            MusicViewModel.UiState.NeedPermission -> "需要文件访问权限"
+                            MusicViewModel.UiState.NeedPermission -> permTitle
                         }
+                        // 副标题：不限行数，文本多长就显示多少行（不加 maxLines/overflow）
                         Text(
                             stat,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -270,12 +370,14 @@ fun MusicListScreen(
                             }
                         },
                     ) {
-                        Icon(Icons.Rounded.Search, contentDescription = "搜索本目录")
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.cd_search_this_dir),
+                        )
                     }
 
                     MenuButton(
                         onReload = { viewModel.refresh() },
-                        onSearch = { searchOpen = true },
                         onSettings = onOpenSettings,
                     )
                 }
@@ -289,7 +391,7 @@ fun MusicListScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { viewModel.query.value = it },
-                        placeholder = { Text("搜索本目录…") },
+                        placeholder = { Text(stringResource(R.string.search_dir_placeholder)) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
@@ -306,17 +408,20 @@ fun MusicListScreen(
 
                 // ---- 顶栏底部分割线：严格 1px（上方留 2dp 间距，不贴搜索框/按钮） ----
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
             }
         },
-    ) { padding ->
+    ) { _ ->
+        // 【半透明顶栏】这里刻意不吃 Scaffold 给的顶部 padding，
+        // 让内容区从屏幕顶部铺起、能滚到顶栏底下；
+        // 顶栏高度改为加进 DirList 的 contentPadding（见下），
+        // 因此初始静止时条目仍在顶栏下方，只有滚动时才穿过半透明层。
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+                .fillMaxSize(),
         ) {
             // ============================================================
             // 主体内容：加载期间的表现由设置里的「加载遮罩」决定。
@@ -327,9 +432,24 @@ fun MusicListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    // ---- 整屏弹簧转场 ----
+                    // dirSpring: 1 → 0 弹回。sign 决定位移方向：
+                    //   进下层(+1) = 内容从下方浮起；返回上层(-1) = 从上方落回。
+                    // 叠加轻微缩放与淡入，形成纵深（Material 分层推进的手感）。
+                    // 用 graphicsLayer 而非 AnimatedContent：列表实例必须唯一
+                    // （见 MusicListScreen 中 LazyListState 复用的限制说明）。
+                    .graphicsLayer {
+                        val p = dirSpring.value
+                        if (p != 0f) {
+                            alpha = 1f - p * 0.45f
+                            translationY = p * dirSpringSign * size.height * 0.16f
+                            scaleX = 1f - p * 0.05f
+                            scaleY = 1f - p * 0.05f
+                        }
+                    }
                     .then(
                         // BLUR 方案：加载期间给整块内容挂离屏模糊
-                        if (loading && scrimMode == ScrimMode.BLUR) Modifier.blur(18.dp)
+                        if (showPanel && scrimMode == ScrimMode.BLUR) Modifier.blur(18.dp)
                         else Modifier,
                     ),
             ) {
@@ -356,6 +476,10 @@ fun MusicListScreen(
                                 onOpenDir = { viewModel.openDirectory(it) },
                                 onOpenFile = onOpenFile,
                                 onLongPress = { actionTarget = it },
+                                topPadding = topBarHeight,
+                                hasMore = hasMore,
+                                loadingMore = loadingMore,
+                                onLoadMore = { viewModel.loadMoreMusic() },
                             )
                         }
                     }
@@ -368,6 +492,10 @@ fun MusicListScreen(
                             onOpenDir = { viewModel.openDirectory(it) },
                             onOpenFile = onOpenFile,
                             onLongPress = { actionTarget = it },
+                            topPadding = topBarHeight,
+                            hasMore = hasMore,
+                            loadingMore = loadingMore,
+                            onLoadMore = { viewModel.loadMoreMusic() },
                         )
                     }
                 }
@@ -375,7 +503,7 @@ fun MusicListScreen(
 
             // ---- 加载遮罩（仅 TRANSLUCENT 方案）：纯色半透明 Box，淡入淡出，GPU 开销≈0 ----
             AnimatedVisibility(
-                visible = loading && scrimMode == ScrimMode.TRANSLUCENT,
+                visible = showPanel && scrimMode == ScrimMode.TRANSLUCENT,
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(260)),
             ) {
@@ -394,12 +522,21 @@ fun MusicListScreen(
             //   WavyProgress    -> 真实进度（done / total）
             // ============================================================
             AnimatedVisibility(
-                visible = loading,
+                visible = showPanel,
                 enter = fadeIn(tween(200)),
                 exit = fadeOut(tween(200)),
                 modifier = Modifier.align(Alignment.Center),
             ) {
-                val s = uiState as? MusicViewModel.UiState.Loading
+                // 进度数值有两个来源：
+                //   首批解析 → uiState.Loading(done, total)
+                //   滑到底部续载 → pagedStat（此时 uiState 已是 Ready，
+                //     parseUpTo 每批实时把"已解析/总数"写进去）
+                // 拿不到确定值时退回不确定进度（只转圈，不画百分比）。
+                val panelProg: Pair<Int, Int>? = when (val st = uiState) {
+                    is MusicViewModel.UiState.Loading ->
+                        if (st.total > 0) st.done to st.total else null
+                    else -> pagedStat?.takeIf { it.second > 0 }
+                }
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -414,21 +551,25 @@ fun MusicListScreen(
                         LoadingIndicator(modifier = Modifier.size(56.dp))
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            text = if (s == null || s.total == 0) "正在打开目录…"
-                            else "正在读取标签 ${s.done}/${s.total}",
+                            text = panelProg?.let {
+                                stringResource(R.string.reading_tags_panel, it.first, it.second)
+                            } ?: openingDir,
                             style = MaterialTheme.typography.titleSmallEmphasized,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "已读取的文件会先显示在列表中",
+                            text = stringResource(R.string.reading_partial_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(14.dp))
                         // 真实进度层：波浪进度条（确定性 / 不确定两种形态）
-                        if (s != null && s.total > 0) {
+                        if (panelProg != null) {
                             LinearWavyProgressIndicator(
-                                progress = { s.done.toFloat() / s.total },
+                                progress = {
+                                    panelProg.first.toFloat() / panelProg.second
+                                        .coerceAtLeast(1)
+                                },
                                 modifier = Modifier
                                     .width(180.dp)
                                     .height(8.dp),
@@ -450,6 +591,9 @@ fun MusicListScreen(
     // 长按动作条：重命名 / 分享 / 删除
     // ----------------------------------------------------------------
     actionTarget?.let { target ->
+        // chooser 标题先在 Composable 作用域取好：onClick 是普通 lambda，
+        // 里面不能再调 stringResource。
+        val shareTitle = stringResource(R.string.share_chooser, target.file.name)
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
             sheetState = sheetState,
@@ -466,7 +610,7 @@ fun MusicListScreen(
                 if (!target.isDirectory) {
                     SheetAction(
                         icon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) },
-                        title = "重命名文件",
+                        title = stringResource(R.string.action_rename_file),
                     ) {
                         renameTarget = target
                         actionTarget = null
@@ -475,9 +619,9 @@ fun MusicListScreen(
                 // 分享
                 SheetAction(
                     icon = { Icon(Icons.Rounded.Share, null) },
-                    title = "分享文件",
+                    title = stringResource(R.string.action_share_file),
                 ) {
-                    shareFile(context, target.file)
+                    shareFile(context, target.file, shareTitle)
                     actionTarget = null
                 }
                 // 删除（红色）
@@ -488,7 +632,7 @@ fun MusicListScreen(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
-                    title = "删除文件",
+                    title = stringResource(R.string.action_delete_file),
                     textColor = MaterialTheme.colorScheme.error,
                 ) {
                     deleteTarget = target
@@ -505,13 +649,13 @@ fun MusicListScreen(
         var text by remember(target.file.absolutePath) { mutableStateOf(target.file.name) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("重命名文件") },
+            title = { Text(stringResource(R.string.action_rename_file)) },
             text = {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
-                    label = { Text("文件名（含扩展名）") },
+                    label = { Text(stringResource(R.string.rename_field_label)) },
                 )
             },
             confirmButton = {
@@ -523,10 +667,12 @@ fun MusicListScreen(
                             viewModel.renameFile(target.file.absolutePath, newName)
                         }
                     },
-                ) { Text("确定") }
+                ) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("取消") }
+                TextButton(onClick = { renameTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
             },
         )
     }
@@ -537,18 +683,30 @@ fun MusicListScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("删除文件") },
-            text = { Text("确定要永久删除「${target.file.name}」吗？此操作不可撤销。") },
+            title = { Text(stringResource(R.string.action_delete_file)) },
+            text = {
+                Text(
+                    // 文件名里的 % 不需要转义：它是 format 的实参，不会被再次解析
+                    stringResource(R.string.delete_confirm, target.file.name),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteFile(target.file.absolutePath)
                         deleteTarget = null
                     },
-                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                ) {
+                    Text(
+                        stringResource(R.string.delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
             },
         )
     }
@@ -562,25 +720,16 @@ fun MusicListScreen(
 @Composable
 private fun MenuButton(
     onReload: () -> Unit,
-    onSearch: () -> Unit,
     onSettings: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = "菜单")
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.menu))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("搜索") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                onClick = {
-                    expanded = false
-                    onSearch()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("重新加载") },
+                text = { Text(stringResource(R.string.menu_reload)) },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                 onClick = {
                     expanded = false
@@ -588,7 +737,7 @@ private fun MenuButton(
                 },
             )
             DropdownMenuItem(
-                text = { Text("设置") },
+                text = { Text(stringResource(R.string.menu_settings)) },
                 leadingIcon = { Icon(Icons.Rounded.Settings, null) },
                 onClick = {
                     expanded = false
@@ -626,6 +775,7 @@ private fun SheetAction(
  * 既没有逐项的 Animatable 弹簧入场，也没有 animateItem() 的位移/淡变。
  * 滚动、过滤、增删时列表都只做瞬时布局，零动画开销，滑动最顺。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DirList(
     entries: List<DirEntry>,
@@ -633,12 +783,38 @@ private fun DirList(
     onOpenDir: (File) -> Unit,
     onOpenFile: (String) -> Unit,
     onLongPress: (DirEntry) -> Unit,
+    /** 顶栏实测高度：作为列表顶部留白，静止时条目不钻到半透明顶栏下。 */
+    topPadding: Dp = 0.dp,
+    /** 分页模式：是否还有未加载的下一批。 */
+    hasMore: Boolean = false,
+    /** 分页模式：下一批正在解析。 */
+    loadingMore: Boolean = false,
+    /** 滑到最底部时回调（触发加载下一批）。 */
+    onLoadMore: () -> Unit = {},
 ) {
+    // ---- 触底检测：最后一条已可见就请求下一批 ----
+    // 只依赖 hasMore / loadingMore 变化时重建，避免每次滚动都重算。
+    LaunchedEffect(listState, hasMore, loadingMore) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            // 减 1 是给底部的"加载更多"占位行留位置
+            val reachedBottom = lastVisible >= info.totalItemsCount - 2
+            Triple(lastVisible, info.totalItemsCount, reachedBottom)
+        }.distinctUntilChanged()
+            .collect { (_, _, atBottom) ->
+                if (atBottom && hasMore && !loadingMore) onLoadMore()
+            }
+    }
+
     // 外层 Box：LazyColumn + 右侧快速滚动条叠在一起
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp,
+                top = topPadding + 8.dp, bottom = 8.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -661,10 +837,35 @@ private fun DirList(
                     )
                 }
             }
+
+            // ---- 分页模式的底部行：加载下一批时转圈，否则提示"上滑继续加载" ----
+            if (hasMore || loadingMore) {
+                item(key = "load_more_footer") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                    ) {
+                        if (loadingMore) {
+                            LoadingIndicator(modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            if (loadingMore) stringResource(R.string.loading_more)
+                            else stringResource(R.string.load_more_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
 
         // ---- 快速滚动条（对齐参考应用 FastScrollRecyclerView）----
         // 气泡标签用条目名首字（文件夹名 / 歌名），中文取首字、英文取首字母大写。
+        // 顶部让开半透明顶栏的高度：轨道不被顶栏纱幕盖住，比例换算也更准。
         FastScroller(
             listState = listState,
             itemCount = entries.size,
@@ -675,7 +876,9 @@ private fun DirList(
                     )
                 } ?: ""
             },
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = topPadding),
         )
     }
 }
@@ -729,7 +932,7 @@ private fun FolderRow(
             )
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "进入文件夹",
+                contentDescription = stringResource(R.string.cd_enter_folder),
                 tint = MaterialTheme.colorScheme.outline,
             )
         }
@@ -801,7 +1004,8 @@ private fun MusicRow(
                 else MaterialTheme.colorScheme.surfaceContainerHighest,
             ) {
                 Text(
-                    entry.file.extension.uppercase().ifBlank { "FILE" },
+                    entry.file.extension.uppercase()
+                        .ifBlank { stringResource(R.string.ext_fallback) },
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                     ),
@@ -857,18 +1061,20 @@ private fun PermissionCard(onGrant: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "需要文件访问权限",
+                    stringResource(R.string.perm_title),
                     style = MaterialTheme.typography.titleLargeEmphasized,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "音乐标签需要浏览存储目录并直接读写音频文件来编辑内嵌标签，请授予「所有文件访问」权限。",
+                    stringResource(R.string.perm_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Spacer(Modifier.height(20.dp))
-                FilledTonalButton(onClick = onGrant) { Text("去授权") }
+                FilledTonalButton(onClick = onGrant) {
+                    Text(stringResource(R.string.perm_grant))
+                }
             }
         }
     }
@@ -887,14 +1093,15 @@ private fun EmptyState(hasQuery: Boolean) {
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                if (hasQuery) "没有匹配的条目" else "这个目录里没有音乐",
+                if (hasQuery) stringResource(R.string.empty_no_match)
+                else stringResource(R.string.empty_no_music),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!hasQuery) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "进入子文件夹继续浏览，或点左上角 ↑ 返回上一层",
+                    stringResource(R.string.empty_browse_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -909,8 +1116,11 @@ private fun EmptyState(hasQuery: Boolean) {
  * 用 androidx FileProvider 生成 content:// URI（直接传 file:// 在 Android 7+
  * 会抛 FileUriExposedException）。FileProvider 已在 Manifest 中注册，
  * 路径配置见 res/xml/file_paths.xml（开放整个外部存储）。
+ *
+ * @param title chooser 标题，由调用方用 stringResource 生成
+ *              （本函数非 Composable，拿不到资源）。
  */
-private fun shareFile(context: Context, file: File) {
+private fun shareFile(context: Context, file: File, title: String) {
     runCatching {
         val uri = FileProvider.getUriForFile(
             context,
@@ -922,6 +1132,6 @@ private fun shareFile(context: Context, file: File) {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "分享「${file.name}」"))
+        context.startActivity(Intent.createChooser(intent, title))
     }
 }

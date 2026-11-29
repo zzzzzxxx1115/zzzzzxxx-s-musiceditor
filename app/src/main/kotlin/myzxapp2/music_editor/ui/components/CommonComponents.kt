@@ -18,8 +18,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import myzxapp2.music_editor.R
+import myzxapp2.music_editor.util.Strs
 
 /**
  * 封面图组件：有内嵌封面则显示图片，否则显示音符占位符。
@@ -57,7 +60,7 @@ fun ArtworkImage(
         }
         Image(
             bitmap = scaled.asImageBitmap(),
-            contentDescription = "专辑封面",
+            contentDescription = stringResource(R.string.album_cover),
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .size(size)
@@ -83,9 +86,13 @@ fun ArtworkImage(
     }
 }
 
-/** 把毫秒格式化为 m:ss（列表右侧时长标签用）。 */
+/**
+ * 把毫秒格式化为 m:ss（列表右侧时长标签用）。
+ * 单位是符号不是自然语言文本，故不进 strings.xml；
+ * "时长未知"的占位串则统一走 R.string.duration_unknown。
+ */
 fun formatDuration(ms: Long): String {
-    if (ms <= 0) return "--:--"
+    if (ms <= 0) return Strs.get(R.string.duration_unknown)
     val totalSec = ms / 1000
     return "%d:%02d".format(totalSec / 60, totalSec % 60)
 }

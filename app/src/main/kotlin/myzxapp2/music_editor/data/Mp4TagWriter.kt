@@ -1,5 +1,7 @@
 package myzxapp2.music_editor.data
 
+import myzxapp2.music_editor.R
+import myzxapp2.music_editor.util.Strs
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -34,7 +36,7 @@ object Mp4TagWriter {
             val fileLen = raf.length()
             val top = listBoxes(raf, 0, fileLen)
             val moov = top.firstOrNull { it.type == "moov" }
-                ?: throw IllegalStateException("缺少 moov 盒，不是有效的 MP4")
+                ?: throw IllegalStateException(Strs.get(R.string.mp4_no_moov))
 
             // 原 moov 完整字节（含 8 字节头）
             val moovBytes = ByteArray((moov.end - moov.start).toInt())
@@ -75,7 +77,9 @@ object Mp4TagWriter {
                     runCatching { out.fd.sync() } // 强制落盘（FUSE 上偶发不支持，容忍）
                 }
                 if (tmp.length() != expected) {
-                    throw IllegalStateException("写入长度校验失败：${tmp.length()} != $expected")
+                    throw IllegalStateException(
+                        Strs.get(R.string.mp4_write_len_fail, tmp.length(), expected),
+                    )
                 }
             } catch (t: Throwable) {
                 tmp.delete()
@@ -93,7 +97,7 @@ object Mp4TagWriter {
                         var pos = 0L
                         while (pos < expected) {
                             val n = src.read(buf, 0, minOf(buf.size.toLong(), expected - pos).toInt())
-                            if (n <= 0) throw IllegalStateException("临时文件读取中断")
+                            if (n <= 0) throw IllegalStateException(Strs.get(R.string.mp4_tmp_read_break))
                             dst.write(buf, 0, n)
                             pos += n
                         }
@@ -103,7 +107,7 @@ object Mp4TagWriter {
                     }
                 }
                 if (file.length() != expected) {
-                    throw IllegalStateException("覆盖后长度校验失败")
+                    throw IllegalStateException(Strs.get(R.string.mp4_overwrite_len_fail))
                 }
             } finally {
                 tmp.delete()
@@ -378,7 +382,7 @@ object Mp4TagWriter {
         var remain = to - from
         while (remain > 0) {
             val n = raf.read(buf, 0, minOf(buf.size.toLong(), remain).toInt())
-            if (n <= 0) throw IllegalStateException("文件读取中断")
+            if (n <= 0) throw IllegalStateException(Strs.get(R.string.mp4_read_break))
             out.write(buf, 0, n)
             remain -= n
         }

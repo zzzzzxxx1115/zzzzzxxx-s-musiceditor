@@ -11,9 +11,9 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 29931972,
-      "versionName": "1.0_20261129_021254",
-      "outputFile": "app-29931972-2026-11-29_02_12_54.APK"
+      "versionCode": 29932552,
+      "versionName": "1.1_beta_20261129_115232",
+      "outputFile": "app-29932552-2026-11-29_11_52_32.APK"
     }
   ],
   "elementType": "File",
@@ -22,16 +22,16 @@
       "minApi": 28,
       "maxApi": 30,
       "baselineProfiles": [
-        "baselineProfiles/1/app-29931972-2026-11-29_02_12_54.dm"
+        "baselineProfiles/1/app-29932552-2026-11-29_11_52_32.dm"
       ]
     },
     {
       "minApi": 31,
       "maxApi": 2147483647,
       "baselineProfiles": [
-        "baselineProfiles/0/app-29931972-2026-11-29_02_12_54.dm"
+        "baselineProfiles/0/app-29932552-2026-11-29_11_52_32.dm"
       ]
     }
   ],
-  "minSdkVersionForDexing": 36
+  "minSdkVersionForDexing": 31
 }

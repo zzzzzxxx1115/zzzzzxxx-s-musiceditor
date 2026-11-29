@@ -166,11 +166,11 @@
 # 保留注解 / 内部类等元信息（Compose、协程、反射都会用到）
 -keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature
 # End of content from /storage/emulated/0/AndroidCSProjects/musictageditor/app/proguard-rules.pro
-# The proguard configuration file for the following section is androidx.navigation:navigation-runtime-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/83e92819c2e3da7b546ddf378c962b57/transformed/navigation-runtime-release/proguard.txt)
+# The proguard configuration file for the following section is androidx.navigation:navigation-runtime-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/fc3ca9d61e5f31101c06a46ee87e626b/transformed/navigation-runtime-release/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.navigation:navigation-runtime-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/83e92819c2e3da7b546ddf378c962b57/transformed/navigation-runtime-release/proguard.txt)
-# The proguard configuration file for the following section is androidx.navigation:navigation-common-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f59f69a30893f50ecb1fd8453689cc63/transformed/navigation-common-release/proguard.txt)
+# End of content from androidx.navigation:navigation-runtime-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/fc3ca9d61e5f31101c06a46ee87e626b/transformed/navigation-runtime-release/proguard.txt)
+# The proguard configuration file for the following section is androidx.navigation:navigation-common-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4c959c21f99fe68e1ee30196d02cbf2/transformed/navigation-common-release/proguard.txt)
 # Copyright (C) 2019 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -200,12 +200,12 @@
 -keepattributes RuntimeVisibleAnnotations
 -keep,allowobfuscation,allowshrinking class * extends androidx.navigation.Navigator
 
-# End of content from androidx.navigation:navigation-common-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f59f69a30893f50ecb1fd8453689cc63/transformed/navigation-common-release/proguard.txt)
-# The proguard configuration file for the following section is androidx.navigation:navigation-compose-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f2bad96fe78ec9732187155b7f8d58b4/transformed/navigation-compose-release/proguard.txt)
+# End of content from androidx.navigation:navigation-common-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4c959c21f99fe68e1ee30196d02cbf2/transformed/navigation-common-release/proguard.txt)
+# The proguard configuration file for the following section is androidx.navigation:navigation-compose-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/50a3aacfb1d595492b106627fd99487e/transformed/navigation-compose-release/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.navigation:navigation-compose-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f2bad96fe78ec9732187155b7f8d58b4/transformed/navigation-compose-release/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.animation:animation-core-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e7f8884cf7aed304a84780857d02bb95/transformed/animation-core/proguard.txt)
+# End of content from androidx.navigation:navigation-compose-android:2.9.5 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/50a3aacfb1d595492b106627fd99487e/transformed/navigation-compose-release/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.animation:animation-core-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1ffc17f6d30d3d1759fb84f90e121189/transformed/animation-core/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -231,8 +231,8 @@
     static java.lang.Void throw*ExceptionForNullCheck(...);
 }
 
-# End of content from androidx.compose.animation:animation-core-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e7f8884cf7aed304a84780857d02bb95/transformed/animation-core/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.animation:animation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/5baed4f088a0fc0145e725e329e10cbc/transformed/animation/proguard.txt)
+# End of content from androidx.compose.animation:animation-core-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1ffc17f6d30d3d1759fb84f90e121189/transformed/animation-core/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.animation:animation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e9eb15c84d238c77ff47d53142c03c44/transformed/animation/proguard.txt)
 -assumevalues class androidx.compose.animation.IsLookaheadAnimationVisualDebuggingEnabledKt {
     boolean isLookaheadAnimationVisualDebuggingEnabled return false;
 }
@@ -244,8 +244,8 @@
 -assumenosideeffects class androidx.compose.animation.LookaheadAnimationVisualDebugHelperKt {
     public static void LookaheadAnimationVisualDebugging(...);
 }
-# End of content from androidx.compose.animation:animation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/5baed4f088a0fc0145e725e329e10cbc/transformed/animation/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.foundation:foundation-layout-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e6b658cc9314c40d5083e08d0b837cc5/transformed/foundation-layout/proguard.txt)
+# End of content from androidx.compose.animation:animation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e9eb15c84d238c77ff47d53142c03c44/transformed/animation/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.foundation:foundation-layout-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c0a2337b65875085889d0ece17264878/transformed/foundation-layout/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -271,8 +271,8 @@
     static java.lang.Void throw*ExceptionForNullCheck(...);
 }
 
-# End of content from androidx.compose.foundation:foundation-layout-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e6b658cc9314c40d5083e08d0b837cc5/transformed/foundation-layout/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.foundation:foundation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0e2f9d1b5bab56d088daebeac43e2d59/transformed/foundation/proguard.txt)
+# End of content from androidx.compose.foundation:foundation-layout-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c0a2337b65875085889d0ece17264878/transformed/foundation-layout/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.foundation:foundation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/473a0c2349de7eb18b329348ef131828/transformed/foundation/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -297,8 +297,8 @@
 }
 
 
-# End of content from androidx.compose.foundation:foundation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0e2f9d1b5bab56d088daebeac43e2d59/transformed/foundation/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.ui:ui-unit-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a1de26c2d140a86022ed8ecff03bd0fc/transformed/ui-unit/proguard.txt)
+# End of content from androidx.compose.foundation:foundation-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/473a0c2349de7eb18b329348ef131828/transformed/foundation/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.ui:ui-unit-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8e429b31d94852d0c9d02b33ed585e41/transformed/ui-unit/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -324,8 +324,8 @@
     static java.lang.Void throw*ExceptionForNullCheck(...);
 }
 
-# End of content from androidx.compose.ui:ui-unit-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a1de26c2d140a86022ed8ecff03bd0fc/transformed/ui-unit/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.ui:ui-graphics-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7e565fb3e99e773720a9d1c433399578/transformed/ui-graphics/proguard.txt)
+# End of content from androidx.compose.ui:ui-unit-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8e429b31d94852d0c9d02b33ed585e41/transformed/ui-unit/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.ui:ui-graphics-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/719203817836bfabf765416245e3fbf0/transformed/ui-graphics/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -358,8 +358,8 @@
     public boolean isHardwareAccelerated();
 }
 
-# End of content from androidx.compose.ui:ui-graphics-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7e565fb3e99e773720a9d1c433399578/transformed/ui-graphics/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.ui:ui-util-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/bdaadcb01ec232b13bbf008ec95a6da8/transformed/ui-util/proguard.txt)
+# End of content from androidx.compose.ui:ui-graphics-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/719203817836bfabf765416245e3fbf0/transformed/ui-graphics/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.ui:ui-util-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d2dbd0479218ba2e6251621c8a33100a/transformed/ui-util/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -385,8 +385,8 @@
     static java.lang.Void throw*ExceptionForNullCheck(...);
 }
 
-# End of content from androidx.compose.ui:ui-util-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/bdaadcb01ec232b13bbf008ec95a6da8/transformed/ui-util/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.ui:ui-text-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d69d7abf05d8d54eae684053357bcf38/transformed/ui-text/proguard.txt)
+# End of content from androidx.compose.ui:ui-util-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d2dbd0479218ba2e6251621c8a33100a/transformed/ui-util/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.ui:ui-text-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a066fe9010d9ad96d1bcf23cf5eab8b0/transformed/ui-text/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -412,12 +412,12 @@
     static java.lang.Void throw*ExceptionForNullCheck(...);
 }
 
-# End of content from androidx.compose.ui:ui-text-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d69d7abf05d8d54eae684053357bcf38/transformed/ui-text/proguard.txt)
-# The proguard configuration file for the following section is androidx.window:window-core-android:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d583e77ccc24127d958e32ca6d7664c4/transformed/window-core/proguard.txt)
+# End of content from androidx.compose.ui:ui-text-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a066fe9010d9ad96d1bcf23cf5eab8b0/transformed/ui-text/proguard.txt)
+# The proguard configuration file for the following section is androidx.window:window-core-android:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1d621e91381e67420954c07aeb4a1bad/transformed/window-core/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.window:window-core-android:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d583e77ccc24127d958e32ca6d7664c4/transformed/window-core/proguard.txt)
-# The proguard configuration file for the following section is androidx.window:window:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/proguard.txt)
+# End of content from androidx.window:window-core-android:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1d621e91381e67420954c07aeb4a1bad/transformed/window-core/proguard.txt)
+# The proguard configuration file for the following section is androidx.window:window:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a30093d40b1ba4bed439067821adbab/transformed/window-1.5.0/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -458,8 +458,8 @@
 -keep interface androidx.window.reflection.JFunction2 {
   public *** apply(***);
 }
-# End of content from androidx.window:window:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/410867af9b322c8f3f729cdca953e1de/transformed/window-1.5.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.vectordrawable:vectordrawable-animated:1.1.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/63d6bcb910f166af3ccc6861458afad4/transformed/vectordrawable-animated-1.1.0/proguard.txt)
+# End of content from androidx.window:window:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a30093d40b1ba4bed439067821adbab/transformed/window-1.5.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.vectordrawable:vectordrawable-animated:1.1.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/6bf873f272e7eff4c62ef8350ddd1ed9/transformed/vectordrawable-animated-1.1.0/proguard.txt)
 # Copyright (C) 2016 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -480,14 +480,14 @@
    *** get*();
 }
 
-# End of content from androidx.vectordrawable:vectordrawable-animated:1.1.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/63d6bcb910f166af3ccc6861458afad4/transformed/vectordrawable-animated-1.1.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.graphics:graphics-path:1.0.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/793d21c35f21638e7c25750b170a42f8/transformed/graphics-path-1.0.1/proguard.txt)
+# End of content from androidx.vectordrawable:vectordrawable-animated:1.1.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/6bf873f272e7eff4c62ef8350ddd1ed9/transformed/vectordrawable-animated-1.1.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.graphics:graphics-path:1.0.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/55723f877796ef4e5af689b9c4253de6/transformed/graphics-path-1.0.1/proguard.txt)
 -keepclasseswithmembers class androidx.graphics.path.** {
     native <methods>;
 }
 
-# End of content from androidx.graphics:graphics-path:1.0.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/793d21c35f21638e7c25750b170a42f8/transformed/graphics-path-1.0.1/proguard.txt)
-# The proguard configuration file for the following section is androidx.core:core:1.19.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/proguard.txt)
+# End of content from androidx.graphics:graphics-path:1.0.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/55723f877796ef4e5af689b9c4253de6/transformed/graphics-path-1.0.1/proguard.txt)
+# The proguard configuration file for the following section is androidx.core:core:1.19.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e83248b9669c071cab1e98a01d83d9d1/transformed/core-1.19.1/proguard.txt)
 # Never inline methods, but allow shrinking and obfuscation.
 -keepclassmembernames,allowobfuscation,allowshrinking class androidx.core.view.ViewCompat$Api* {
   <methods>;
@@ -505,12 +505,12 @@
   <methods>;
 }
 
-# End of content from androidx.core:core:1.19.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/proguard.txt)
-# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-process:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/74620bf383af156952bbd85fc05b6d6f/transformed/lifecycle-process-2.11.0/proguard.txt)
+# End of content from androidx.core:core:1.19.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e83248b9669c071cab1e98a01d83d9d1/transformed/core-1.19.1/proguard.txt)
+# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-process:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f47cccf29e2f1070072b87e9423ea834/transformed/lifecycle-process-2.11.0/proguard.txt)
 # this rule is need to work properly when app is compiled with api 28, see b/142778206
 -keepclassmembers class * extends androidx.lifecycle.EmptyActivityLifecycleCallbacks { *; }
-# End of content from androidx.lifecycle:lifecycle-process:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/74620bf383af156952bbd85fc05b6d6f/transformed/lifecycle-process-2.11.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/3c08bfdbd34912331d62f49bb2271be4/transformed/lifecycle-viewmodel-savedstate/proguard.txt)
+# End of content from androidx.lifecycle:lifecycle-process:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f47cccf29e2f1070072b87e9423ea834/transformed/lifecycle-process-2.11.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/18fdef7d1ef55d4f8ec7dd7b681426e2/transformed/lifecycle-viewmodel-savedstate/proguard.txt)
 -keepclassmembers,allowobfuscation class * extends androidx.lifecycle.ViewModel {
     <init>(androidx.lifecycle.SavedStateHandle);
 }
@@ -519,8 +519,8 @@
     <init>(android.app.Application,androidx.lifecycle.SavedStateHandle);
 }
 
-# End of content from androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/3c08bfdbd34912331d62f49bb2271be4/transformed/lifecycle-viewmodel-savedstate/proguard.txt)
-# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-viewmodel-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/2a54e118978b68e49d37614906ec4bf2/transformed/lifecycle-viewmodel/proguard.txt)
+# End of content from androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/18fdef7d1ef55d4f8ec7dd7b681426e2/transformed/lifecycle-viewmodel-savedstate/proguard.txt)
+# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-viewmodel-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/5162e32378c5cb645ed7379515e6ecbc/transformed/lifecycle-viewmodel/proguard.txt)
 -keepclassmembers,allowobfuscation class * extends androidx.lifecycle.ViewModel {
     <init>();
 }
@@ -529,8 +529,8 @@
     <init>(android.app.Application);
 }
 
-# End of content from androidx.lifecycle:lifecycle-viewmodel-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/2a54e118978b68e49d37614906ec4bf2/transformed/lifecycle-viewmodel/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.runtime:runtime-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/afc880f22acbc717b885d8ca439d9717/transformed/runtime/proguard.txt)
+# End of content from androidx.lifecycle:lifecycle-viewmodel-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/5162e32378c5cb645ed7379515e6ecbc/transformed/lifecycle-viewmodel/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.runtime:runtime-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a80246c87399a0b7b8dfaecdd8187718/transformed/runtime/proguard.txt)
 -assumenosideeffects public class androidx.compose.runtime.ComposerKt {
     void sourceInformation(androidx.compose.runtime.Composer,java.lang.String);
     void sourceInformationMarkerStart(androidx.compose.runtime.Composer,int,java.lang.String);
@@ -575,8 +575,8 @@
     static boolean isLinkBufferComposerEnabled return false;
 }
 
-# End of content from androidx.compose.runtime:runtime-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/afc880f22acbc717b885d8ca439d9717/transformed/runtime/proguard.txt)
-# The proguard configuration file for the following section is androidx.savedstate:savedstate-compose-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1a7604c46359b61202b103a96621b198/transformed/savedstate-compose/proguard.txt)
+# End of content from androidx.compose.runtime:runtime-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a80246c87399a0b7b8dfaecdd8187718/transformed/runtime/proguard.txt)
+# The proguard configuration file for the following section is androidx.savedstate:savedstate-compose-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a1363061e311d5f2eef0af4e41136a27/transformed/savedstate-compose/proguard.txt)
 # Workaround for https://issuetracker.google.com/issues/346808608
 #
 # `androidx.savedstate.compose.LocalSavedStateRegistryOwner` will reflectively lookup for
@@ -596,12 +596,12 @@
     public static *** getLocalSavedStateRegistryOwner();
 }
 
-# End of content from androidx.savedstate:savedstate-compose-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/1a7604c46359b61202b103a96621b198/transformed/savedstate-compose/proguard.txt)
-# The proguard configuration file for the following section is androidx.savedstate:savedstate-ktx:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e0d04f434fbef37c6a3abfb6dd68de9a/transformed/savedstate-ktx-1.4.0/proguard.txt)
+# End of content from androidx.savedstate:savedstate-compose-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a1363061e311d5f2eef0af4e41136a27/transformed/savedstate-compose/proguard.txt)
+# The proguard configuration file for the following section is androidx.savedstate:savedstate-ktx:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/82a5f3c265cbedefd5d719eeced8aca3/transformed/savedstate-ktx-1.4.0/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.savedstate:savedstate-ktx:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e0d04f434fbef37c6a3abfb6dd68de9a/transformed/savedstate-ktx-1.4.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.savedstate:savedstate-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/865067a1cd43eb4b9b26fb52f0026ea2/transformed/savedstate/proguard.txt)
+# End of content from androidx.savedstate:savedstate-ktx:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/82a5f3c265cbedefd5d719eeced8aca3/transformed/savedstate-ktx-1.4.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.savedstate:savedstate-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7354dc4a0713cf1ff116fc7d5f4fa487/transformed/savedstate/proguard.txt)
 # Copyright (C) 2019 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -620,8 +620,8 @@
     <init>();
 }
 
-# End of content from androidx.savedstate:savedstate-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/865067a1cd43eb4b9b26fb52f0026ea2/transformed/savedstate/proguard.txt)
-# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-runtime-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/fcaad721bc2a7f30315fef4809c16835/transformed/lifecycle-runtime/proguard.txt)
+# End of content from androidx.savedstate:savedstate-android:1.4.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7354dc4a0713cf1ff116fc7d5f4fa487/transformed/savedstate/proguard.txt)
+# The proguard configuration file for the following section is androidx.lifecycle:lifecycle-runtime-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/907693568e11279d8e700e04ded16c42/transformed/lifecycle-runtime/proguard.txt)
 -keepattributes AnnotationDefault,
                 RuntimeVisibleAnnotations,
                 RuntimeVisibleParameterAnnotations,
@@ -649,8 +649,8 @@
 # Also this rule prevents registerIn from being inlined.
 -keepclassmembers class androidx.lifecycle.ReportFragment$LifecycleCallbacks { *; }
 
-# End of content from androidx.lifecycle:lifecycle-runtime-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/fcaad721bc2a7f30315fef4809c16835/transformed/lifecycle-runtime/proguard.txt)
-# The proguard configuration file for the following section is androidx.compose.ui:ui-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8901bcd28b599d8ff0c8a0bf8c9128ce/transformed/ui/proguard.txt)
+# End of content from androidx.lifecycle:lifecycle-runtime-android:2.11.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/907693568e11279d8e700e04ded16c42/transformed/lifecycle-runtime/proguard.txt)
+# The proguard configuration file for the following section is androidx.compose.ui:ui-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d84a22cc8106c5447e71e6bbb0a217f3/transformed/ui/proguard.txt)
 # Copyright (C) 2020 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -707,20 +707,20 @@
 }
 
 
-# End of content from androidx.compose.ui:ui-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8901bcd28b599d8ff0c8a0bf8c9128ce/transformed/ui/proguard.txt)
-# The proguard configuration file for the following section is androidx.activity:activity-ktx:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b8083c67826a94add4e4ded74d355c7e/transformed/activity-ktx-1.13.0/proguard.txt)
+# End of content from androidx.compose.ui:ui-android:1.12.0-alpha03 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d84a22cc8106c5447e71e6bbb0a217f3/transformed/ui/proguard.txt)
+# The proguard configuration file for the following section is androidx.activity:activity-ktx:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/273e7b0dbaf54119b22cef592add8570/transformed/activity-ktx-1.13.0/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.activity:activity-ktx:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b8083c67826a94add4e4ded74d355c7e/transformed/activity-ktx-1.13.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.activity:activity:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a6f12ec78509b6765835e4cc3186cfc/transformed/activity-1.13.0/proguard.txt)
+# End of content from androidx.activity:activity-ktx:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/273e7b0dbaf54119b22cef592add8570/transformed/activity-ktx-1.13.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.activity:activity:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f9099dab19ca416620be38b695ea045b/transformed/activity-1.13.0/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.activity:activity:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a6f12ec78509b6765835e4cc3186cfc/transformed/activity-1.13.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.activity:activity-compose:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0c188fa5b9501506f995025c05e2b84e/transformed/activity-compose-1.13.0/proguard.txt)
+# End of content from androidx.activity:activity:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/f9099dab19ca416620be38b695ea045b/transformed/activity-1.13.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.activity:activity-compose:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d8f5d11029b709716dc4d4778e65863f/transformed/activity-compose-1.13.0/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.activity:activity-compose:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0c188fa5b9501506f995025c05e2b84e/transformed/activity-compose-1.13.0/proguard.txt)
-# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b0fabc3d167c1b81cb39867368b17b43/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/coroutines.pro)
+# End of content from androidx.activity:activity-compose:1.13.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d8f5d11029b709716dc4d4778e65863f/transformed/activity-compose-1.13.0/proguard.txt)
+# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/6c4a8b54a82f8cd254d22ed5fd86bcf6/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/coroutines.pro)
 # When editing this file, update the following files as well:
 # - META-INF/proguard/coroutines.pro
 # - META-INF/com.android.tools/proguard/coroutines.pro
@@ -749,8 +749,8 @@
 # An annotation used for build tooling, won't be directly accessed.
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 
-# End of content from org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b0fabc3d167c1b81cb39867368b17b43/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/coroutines.pro)
-# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0755eb74ae9eedbf35c0df9a804557d8/transformed/shrink-rules/lib/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro)
+# End of content from org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/6c4a8b54a82f8cd254d22ed5fd86bcf6/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/coroutines.pro)
+# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d4436f2ac1e1d7a00b90b039d95827f5/transformed/shrink-rules/lib/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro)
 # Allow R8 to optimize away the FastServiceLoader.
 # Together with ServiceLoader optimization in R8
 # this results in direct instantiation when loading Dispatchers.Main
@@ -774,12 +774,12 @@
     boolean getRECOVER_STACK_TRACES() return false;
 }
 
-# End of content from org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0755eb74ae9eedbf35c0df9a804557d8/transformed/shrink-rules/lib/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro)
-# The proguard configuration file for the following section is androidx.core:core-viewtree:1.0.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c27ac821d027cf61050058ca88218771/transformed/core-viewtree-1.0.0/proguard.txt)
+# End of content from org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d4436f2ac1e1d7a00b90b039d95827f5/transformed/shrink-rules/lib/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro)
+# The proguard configuration file for the following section is androidx.core:core-viewtree:1.0.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8602d5b57bb14459a3dfcde6069632b4/transformed/core-viewtree-1.0.0/proguard.txt)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.core:core-viewtree:1.0.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/c27ac821d027cf61050058ca88218771/transformed/core-viewtree-1.0.0/proguard.txt)
-# The proguard configuration file for the following section is androidx.startup:startup-runtime:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/36fdaf177db8fc986f7c42cdcd39a152/transformed/startup-runtime-1.1.1/proguard.txt)
+# End of content from androidx.core:core-viewtree:1.0.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8602d5b57bb14459a3dfcde6069632b4/transformed/core-viewtree-1.0.0/proguard.txt)
+# The proguard configuration file for the following section is androidx.startup:startup-runtime:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/3a0905ec047eca9ca592abb9c2136cc4/transformed/startup-runtime-1.1.1/proguard.txt)
 # It's important that we preserve initializer names, given they are used in the AndroidManifest.xml.
 -keepnames class * extends androidx.startup.Initializer
 
@@ -793,19 +793,19 @@
 
 -assumenosideeffects class androidx.startup.StartupLogger { public static <methods>; }
 
-# End of content from androidx.startup:startup-runtime:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/36fdaf177db8fc986f7c42cdcd39a152/transformed/startup-runtime-1.1.1/proguard.txt)
-# The proguard configuration file for the following section is androidx.versionedparcelable:versionedparcelable:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a63ebdee28b97e665b46dc234a635cf/transformed/versionedparcelable-1.1.1/proguard.txt)
+# End of content from androidx.startup:startup-runtime:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/3a0905ec047eca9ca592abb9c2136cc4/transformed/startup-runtime-1.1.1/proguard.txt)
+# The proguard configuration file for the following section is androidx.versionedparcelable:versionedparcelable:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d35546c2726d42d047bb831fcc076120/transformed/versionedparcelable-1.1.1/proguard.txt)
 -keep class * implements androidx.versionedparcelable.VersionedParcelable
 -keep public class android.support.**Parcelizer { *; }
 -keep public class androidx.**Parcelizer { *; }
 -keep public class androidx.versionedparcelable.ParcelImpl
 
-# End of content from androidx.versionedparcelable:versionedparcelable:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8a63ebdee28b97e665b46dc234a635cf/transformed/versionedparcelable-1.1.1/proguard.txt)
-# The proguard configuration file for the following section is androidx.collection:collection-ktx:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0d5c8b1a4c674a125d630089fbcabfae/transformed/shrink-rules/lib/META-INF/proguard/androidx-collection-collection-ktx.pro)
+# End of content from androidx.versionedparcelable:versionedparcelable:1.1.1 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d35546c2726d42d047bb831fcc076120/transformed/versionedparcelable-1.1.1/proguard.txt)
+# The proguard configuration file for the following section is androidx.collection:collection-ktx:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8063bc742b88e9f49d7ad98bcd3ec42c/transformed/shrink-rules/lib/META-INF/proguard/androidx-collection-collection-ktx.pro)
 # Intentionally empty proguard rules to indicate this library is safe to shrink
 
-# End of content from androidx.collection:collection-ktx:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0d5c8b1a4c674a125d630089fbcabfae/transformed/shrink-rules/lib/META-INF/proguard/androidx-collection-collection-ktx.pro)
-# The proguard configuration file for the following section is androidx.annotation:annotation-jvm:1.10.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/31aaf4ab08912b527ed024d077a2a82d/transformed/shrink-rules/lib/META-INF/proguard/androidx-annotations.pro)
+# End of content from androidx.collection:collection-ktx:1.5.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8063bc742b88e9f49d7ad98bcd3ec42c/transformed/shrink-rules/lib/META-INF/proguard/androidx-collection-collection-ktx.pro)
+# The proguard configuration file for the following section is androidx.annotation:annotation-jvm:1.10.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/cbbaeb0616df82aec3383e1c3c808ec9/transformed/shrink-rules/lib/META-INF/proguard/androidx-annotations.pro)
 -keep,allowobfuscation @interface androidx.annotation.Keep
 -keep @androidx.annotation.Keep class * {*;}
 
@@ -825,8 +825,8 @@
   @androidx.annotation.DoNotInline <methods>;
 }
 
-# End of content from androidx.annotation:annotation-jvm:1.10.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/31aaf4ab08912b527ed024d077a2a82d/transformed/shrink-rules/lib/META-INF/proguard/androidx-annotations.pro)
-# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0f8589f45b5fc72b55439137faa7af6e/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-common.pro)
+# End of content from androidx.annotation:annotation-jvm:1.10.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/cbbaeb0616df82aec3383e1c3c808ec9/transformed/shrink-rules/lib/META-INF/proguard/androidx-annotations.pro)
+# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7cbf1cbb64047177a0e1b08a5e368a4d/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-common.pro)
 # Keep `Companion` object fields of serializable classes.
 # This avoids serializer lookup through `getDeclaredClasses` as done for named companion objects.
 -if @kotlinx.serialization.Serializable class **
@@ -869,8 +869,8 @@
     private ** descriptor;
 }
 
-# End of content from org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0f8589f45b5fc72b55439137faa7af6e/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-common.pro)
-# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0f8589f45b5fc72b55439137faa7af6e/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-r8.pro)
+# End of content from org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7cbf1cbb64047177a0e1b08a5e368a4d/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-common.pro)
+# The proguard configuration file for the following section is org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7cbf1cbb64047177a0e1b08a5e368a4d/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-r8.pro)
 # Rule to save runtime annotations on serializable class.
 # If the R8 full mode is used, annotations are removed from classes-files.
 #
@@ -884,8 +884,8 @@
  -if @kotlinx.serialization.Serializable class **
  -keep, allowshrinking, allowoptimization, allowobfuscation, allowaccessmodification class <1>
 
-# End of content from org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0f8589f45b5fc72b55439137faa7af6e/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-r8.pro)
-# The proguard configuration file for the following section is com.squareup.okhttp3:okhttp:4.12.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/15a49712e1dac3c3514b7379d8d8a29c/transformed/shrink-rules/lib/META-INF/proguard/okhttp3.pro)
+# End of content from org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/7cbf1cbb64047177a0e1b08a5e368a4d/transformed/shrink-rules/lib/META-INF/com.android.tools/r8/kotlinx-serialization-r8.pro)
+# The proguard configuration file for the following section is com.squareup.okhttp3:okhttp:4.12.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a530cedafb1e0c77e74cc31992d88c11/transformed/shrink-rules/lib/META-INF/proguard/okhttp3.pro)
 # JSR 305 annotations are for embedding nullability information.
 -dontwarn javax.annotation.**
 
@@ -901,7 +901,7 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# End of content from com.squareup.okhttp3:okhttp:4.12.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/15a49712e1dac3c3514b7379d8d8a29c/transformed/shrink-rules/lib/META-INF/proguard/okhttp3.pro)
+# End of content from com.squareup.okhttp3:okhttp:4.12.0 (extracted file: /data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/a530cedafb1e0c77e74cc31992d88c11/transformed/shrink-rules/lib/META-INF/proguard/okhttp3.pro)
 # The proguard configuration file for the following section is <unknown>
 
 # End of content from <unknown>

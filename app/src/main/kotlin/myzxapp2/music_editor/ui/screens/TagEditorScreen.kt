@@ -81,6 +81,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import myzxapp2.music_editor.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,7 +167,7 @@ fun TagEditorScreen(
                     CircularWavyProgressIndicator(Modifier.size(48.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "正在读取文件信息…",
+                        stringResource(R.string.editor_reading),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -233,11 +235,20 @@ fun TagEditorScreen(
             newArtwork = applied.artwork
             removeArtwork = false
         }
-        viewModel.message.value =
-            "已填入「${applied.result.title}」" +
-                (if (applied.artwork != null) "（含封面" else "（无封面") +
-                (if (applied.lyrics.isNotBlank()) " + 歌词）"
-                 else "，无歌词：${applied.lyricError.ifBlank { "未知原因" }}）")
+        // 四种组合各对应一条 strings.xml 文案（含/不含封面 × 有/无歌词）
+        val reason = applied.lyricError.ifBlank {
+            context.getString(R.string.unknown_reason)
+        }
+        viewModel.message.value = when {
+            applied.artwork != null && applied.lyrics.isNotBlank() ->
+                context.getString(R.string.applied_full, applied.result.title)
+            applied.artwork == null && applied.lyrics.isNotBlank() ->
+                context.getString(R.string.applied_no_artwork, applied.result.title)
+            applied.artwork != null ->
+                context.getString(R.string.applied_no_lyric, applied.result.title, reason)
+            else ->
+                context.getString(R.string.applied_neither, applied.result.title, reason)
+        }
     }
 
     // 系统照片选择器：手动选一张新封面
@@ -353,7 +364,12 @@ fun TagEditorScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                "${formatDuration(file.durationMs)} · ${file.bitrateKbps} kbps · ${formatSize(file.sizeBytes)}",
+                                stringResource(
+                                    R.string.editor_meta_line,
+                                    formatDuration(file.durationMs),
+                                    file.bitrateKbps,
+                                    formatSize(file.sizeBytes),
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -386,7 +402,10 @@ fun TagEditorScreen(
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text(if (saving) "保存中…" else "保存到文件")
+                            Text(
+                                if (saving) stringResource(R.string.editor_saving)
+                                else stringResource(R.string.editor_save),
+                            )
                         }
                     }
                 }
@@ -425,7 +444,7 @@ fun TagEditorScreen(
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Text(
-                                "无法解析该文件的内嵌标签",
+                                stringResource(R.string.editor_parse_failed),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
@@ -454,7 +473,7 @@ fun TagEditorScreen(
                     ) {
                         Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("更换封面")
+                        Text(stringResource(R.string.editor_change_artwork))
                     }
                     // 有封面时才显示"移除"（弹簧缩放进出）
                     AnimatedVisibility(
@@ -474,7 +493,10 @@ fun TagEditorScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("移除封面", color = MaterialTheme.colorScheme.error)
+                            Text(
+                                stringResource(R.string.editor_remove_artwork),
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                 }
@@ -505,16 +527,17 @@ fun TagEditorScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "联网匹配标签",
+                                stringResource(R.string.online_match_title),
                                 style = MaterialTheme.typography.titleMediumEmphasized,
                             )
                             Text(
                                 when {
-                                    onlineSearching -> "正在搜索匹配…"
-                                    onlineResults.isNotEmpty() ->
-                                        "已找到 ${onlineResults.size} 条匹配，点击查看全部"
-                                    onlineSearched -> "自动匹配无结果，点击手动搜索"
-                                    else -> "搜索网易云 / QQ音乐 / iTunes / MusicBrainz"
+                                    onlineSearching -> stringResource(R.string.online_searching)
+                                    onlineResults.isNotEmpty() -> stringResource(
+                                        R.string.online_found, onlineResults.size,
+                                    )
+                                    onlineSearched -> stringResource(R.string.online_no_result)
+                                    else -> stringResource(R.string.online_sources_hint)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -525,7 +548,8 @@ fun TagEditorScreen(
                             CircularWavyProgressIndicator(Modifier.size(24.dp))
                         } else {
                             Icon(
-                                Icons.Rounded.Search, "打开搜索页",
+                                Icons.Rounded.Search,
+                                stringResource(R.string.online_open_search_page),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
@@ -540,7 +564,7 @@ fun TagEditorScreen(
                         CircularWavyProgressIndicator(Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "正在下载封面与歌词…",
+                            stringResource(R.string.online_downloading),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -551,7 +575,7 @@ fun TagEditorScreen(
                 // ============================================================
                 // 基本信息（原"基本"分组，直接平铺）
                 // ============================================================
-                SectionTitle("基本信息")
+                SectionTitle(stringResource(R.string.section_basic))
                 Card(
                     shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
@@ -563,10 +587,10 @@ fun TagEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(16.dp),
                     ) {
-                        TagField("标题", tag.title) { tag = tag.copy(title = it) }
-                        TagField("艺术家", tag.artist) { tag = tag.copy(artist = it) }
-                        TagField("专辑", tag.album) { tag = tag.copy(album = it) }
-                        TagField("专辑艺术家", tag.albumArtist) { tag = tag.copy(albumArtist = it) }
+                        TagField(stringResource(R.string.field_title), tag.title) { tag = tag.copy(title = it) }
+                        TagField(stringResource(R.string.field_artist), tag.artist) { tag = tag.copy(artist = it) }
+                        TagField(stringResource(R.string.field_album), tag.album) { tag = tag.copy(album = it) }
+                        TagField(stringResource(R.string.field_album_artist), tag.albumArtist) { tag = tag.copy(albumArtist = it) }
                     }
                 }
 
@@ -575,7 +599,7 @@ fun TagEditorScreen(
                 // ============================================================
                 // 详细信息（原"详细"分组，直接平铺）
                 // ============================================================
-                SectionTitle("详细信息")
+                SectionTitle(stringResource(R.string.section_detail))
                 Card(
                     shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
@@ -588,14 +612,14 @@ fun TagEditorScreen(
                         modifier = Modifier.padding(16.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TagField("年份", tag.year, Modifier.weight(1f)) { tag = tag.copy(year = it) }
-                            TagField("音轨号", tag.track, Modifier.weight(1f)) { tag = tag.copy(track = it) }
+                            TagField(stringResource(R.string.field_year), tag.year, Modifier.weight(1f)) { tag = tag.copy(year = it) }
+                            TagField(stringResource(R.string.field_track), tag.track, Modifier.weight(1f)) { tag = tag.copy(track = it) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TagField("碟号", tag.disc, Modifier.weight(1f)) { tag = tag.copy(disc = it) }
-                            TagField("流派", tag.genre, Modifier.weight(1f)) { tag = tag.copy(genre = it) }
+                            TagField(stringResource(R.string.field_disc), tag.disc, Modifier.weight(1f)) { tag = tag.copy(disc = it) }
+                            TagField(stringResource(R.string.field_genre), tag.genre, Modifier.weight(1f)) { tag = tag.copy(genre = it) }
                         }
-                        TagField("备注", tag.comment, minLines = 2) { tag = tag.copy(comment = it) }
+                        TagField(stringResource(R.string.field_comment), tag.comment, minLines = 2) { tag = tag.copy(comment = it) }
                         // 完整路径（只读展示，方便确认编辑的是哪个文件）
                         Text(
                             file.path,
@@ -610,7 +634,7 @@ fun TagEditorScreen(
                 // ============================================================
                 // 歌词（原"歌词"分组，直接平铺，多行大输入框）
                 // ============================================================
-                SectionTitle("歌词")
+                SectionTitle(stringResource(R.string.section_lyric))
                 Card(
                     shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
@@ -619,7 +643,7 @@ fun TagEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        TagField("歌词（支持 LRC 文本）", tag.lyrics, minLines = 8) {
+                        TagField(stringResource(R.string.field_lyrics), tag.lyrics, minLines = 8) {
                             tag = tag.copy(lyrics = it)
                         }
                     }
@@ -657,7 +681,7 @@ fun TagEditorScreen(
                             if (bmp != null) {
                                 Image(
                                     bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "专辑封面",
+                                    contentDescription = stringResource(R.string.album_cover),
                                     contentScale = ContentScale.Crop, // 对应 centerCrop
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -742,7 +766,7 @@ fun TagEditorScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.back),
                                 tint = if (fraction > 0.5f)
                                     MaterialTheme.colorScheme.onSurface
                                 else Color.White,

@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">朕的音乐</string>
+    <!-- 桌面小部件在系统"小部件列表"里显示的名字 -->
+    <string name="widget_launcher_label">朕的音乐</string>
+
+    <!-- ===== 崩溃报告（CrashHandler / CrashReportActivity）===== -->
+    <string name="crash_report_title">=== 崩溃报告 ===</string>
+    <string name="crash_activity_title">应用出现异常</string>
+    <string name="crash_back">返回</string>
+    <string name="crash_share">分享报告</string>
+    <string name="crash_chooser">分享崩溃报告</string>
+    <string name="crash_empty">未读取到崩溃详情（可能已被清理）。</string>
+    <string name="crash_time">时间: %1$s</string>
+    <string name="crash_thread">线程: %1$s</string>
+    <string name="crash_system_version">系统版本: Android %1$s (API level %2$d)</string>
+    <string name="crash_model">设备型号: %1$s</string>
+    <string name="crash_brand">品牌: %1$s</string>
+    <string name="crash_type">异常类型: %1$s</string>
+    <string name="crash_message">异常信息: %1$s</string>
+    <string name="crash_stack">堆栈跟踪:</string>
+    <string name="crash_caused_by">Caused by: %1$s: %2$s</string>
+</resources>

@@ -1,10 +1,27 @@
 {
     "logs": [
         {
-            "outputFile": "myzxapp2.music_editor.app-mergeDebugResources-40:/values-es-rUS/values-es-rUS.xml",
+            "outputFile": "myzxapp2.music_editor.app-mergeDebugResources-41:/values-es-rUS/values-es-rUS.xml",
             "map": [
                 {
-                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/b4ae8e525c1abebf58277cb3760b1643/transformed/core-1.19.1/res/values-es-rUS/values-es-rUS.xml",
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/473a0c2349de7eb18b329348ef131828/transformed/foundation/res/values-es-rUS/values-es-rUS.xml",
+                    "from": {
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,164,264",
+                        "endColumns": "108,99,101",
+                        "endOffsets": "159,259,361"
+                    },
+                    "to": {
+                        "startLines": "2,102,103",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "107,10719,10819",
+                        "endColumns": "108,99,101",
+                        "endOffsets": "211,10814,10916"
+                    }
+                },
+                {
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/e83248b9669c071cab1e98a01d83d9d1/transformed/core-1.19.1/res/values-es-rUS/values-es-rUS.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9",
                         "startColumns": "4,4,4,4,4,4,4,4",
@@ -21,7 +38,7 @@
                     }
                 },
                 {
-                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/9c83a8b623130c2e566933ab0011ae06/transformed/material3/res/values-es-rUS/values-es-rUS.xml",
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/5b3957b49f399e9648bd510d4ab780b3/transformed/material3/res/values-es-rUS/values-es-rUS.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -38,7 +55,7 @@
                     }
                 },
                 {
-                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/8901bcd28b599d8ff0c8a0bf8c9128ce/transformed/ui/res/values-es-rUS/values-es-rUS.xml",
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/d84a22cc8106c5447e71e6bbb0a217f3/transformed/ui/res/values-es-rUS/values-es-rUS.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21",
                         "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
@@ -52,23 +69,6 @@
                         "startOffsets": "216,1049,1148,1230,1328,1431,1520,1599,9593,9685,9772,9859,9949,10026,10111,10187,10267,10444,10522,10592",
                         "endColumns": "100,98,81,97,102,88,78,95,91,86,86,89,76,84,75,79,75,77,69,126",
                         "endOffsets": "312,1143,1225,1323,1426,1515,1594,1690,9680,9767,9854,9944,10021,10106,10182,10262,10338,10517,10587,10714"
-                    }
-                },
-                {
-                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/0e2f9d1b5bab56d088daebeac43e2d59/transformed/foundation/res/values-es-rUS/values-es-rUS.xml",
-                    "from": {
-                        "startLines": "2,3,4",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "55,164,264",
-                        "endColumns": "108,99,101",
-                        "endOffsets": "159,259,361"
-                    },
-                    "to": {
-                        "startLines": "2,102,103",
-                        "startColumns": "4,4,4",
-                        "startOffsets": "107,10719,10819",
-                        "endColumns": "108,99,101",
-                        "endOffsets": "211,10814,10916"
                     }
                 }
             ]

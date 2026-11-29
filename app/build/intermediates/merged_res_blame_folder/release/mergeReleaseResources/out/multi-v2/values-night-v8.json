@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "myzxapp2.music_editor.app-mergeReleaseResources-39:/values-night-v8/values-night-v8.xml",
+            "map": [
+                {
+                    "source": "/data/data/com.acside/files/home/.gradle/caches/9.8.2/transforms/95cae3d15b779e19e664fd878e4e1638/transformed/core-splashscreen-1.0.1/res/values-night-v8/values-night-v8.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "85",
+                        "endOffsets": "136"
+                    }
+                }
+            ]
+        }
+    ]
+}

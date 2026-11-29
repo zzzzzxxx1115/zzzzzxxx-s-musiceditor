@@ -1,6 +1,8 @@
 package myzxapp2.music_editor.data
 
 import android.graphics.Bitmap
+import myzxapp2.music_editor.R
+import myzxapp2.music_editor.util.Strs
 import java.io.File
 
 /**
@@ -59,13 +61,13 @@ data class MusicFile(
     val displayTitle: String
         get() = tag.title.ifBlank { fileName.substringBeforeLast('.') }
 
-    /** 展示艺术家：标签缺失时显示占位符。 */
+    /** 展示艺术家：标签缺失时显示占位符（strings.xml: unknown_artist）。 */
     val displayArtist: String
-        get() = tag.artist.ifBlank { "未知艺术家" }
+        get() = tag.artist.ifBlank { Strs.get(R.string.unknown_artist) }
 
-    /** 展示专辑。 */
+    /** 展示专辑（strings.xml: unknown_album）。 */
     val displayAlbum: String
-        get() = tag.album.ifBlank { "未知专辑" }
+        get() = tag.album.ifBlank { Strs.get(R.string.unknown_album) }
 }
 
 /**

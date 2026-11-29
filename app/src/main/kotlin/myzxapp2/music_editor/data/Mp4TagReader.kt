@@ -3,6 +3,8 @@ package myzxapp2.music_editor.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import myzxapp2.music_editor.R
+import myzxapp2.music_editor.util.Strs
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -77,11 +79,11 @@ object Mp4TagReader {
 
         RandomAccessFile(file, "r").use { raf ->
             val end = raf.length()
-            if (end < 16) throw IllegalStateException("文件过小，不是有效的 MP4")
+            if (end < 16) throw IllegalStateException(Strs.get(R.string.mp4_too_small))
 
             // 顶层：ftyp / moov / mdat / free …
             val moov = listBoxes(raf, 0L, end).firstOrNull { it.type == "moov" }
-                ?: throw IllegalStateException("缺少 moov 盒，不是有效的 MP4")
+                ?: throw IllegalStateException(Strs.get(R.string.mp4_no_moov))
 
             // moov 的 children 里找 udta
             val udta = listBoxes(raf, moov.contentStart, moov.contentEnd)

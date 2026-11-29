@@ -10,7 +10,9 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.OnlineTagSearch
+import myzxapp2.music_editor.util.CrashHandler
 import myzxapp2.music_editor.util.LogWriter
+import myzxapp2.music_editor.util.Strs
 import okio.Path.Companion.toOkioPath
 
 /**
@@ -31,8 +33,12 @@ import okio.Path.Companion.toOkioPath
  * 【实现方式】
  *   实现 [SingletonImageLoader.Factory]，Coil 会在首次用到 ImageLoader 时
  *   回调 [newImageLoader]；无需在 Manifest 里注册任何额外类。
+ *
+ * 【为什么是 open】曾被第三方"分身/平行空间"框架（注入 np.log.NPCrashApplication
+ *   继承本类）触发 `java.lang.VerifyError: Superclass MusicApplication is
+ *   declared final` 而启动即闪退。Kotlin 的 class 默认 final，加 open 零成本规避。
  */
-class MusicApplication : Application(), SingletonImageLoader.Factory {
+open class MusicApplication : Application(), SingletonImageLoader.Factory {
 
     /**
      * 进程启动最先执行的回调。
@@ -42,9 +48,13 @@ class MusicApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         AppSettingsStore.init(this)
+        // 数据层取资源字符串用（异常消息 / Snackbar 文案）
+        Strs.init(this)
         // HTML 日志：全局写 /sdcard/Download/zxapp_music/music_editor_log.html
         LogWriter.init(this)
         LogWriter.log("APP", "进程启动，日志文件：${LogWriter.historyFilePath()}")
+        // 全局未捕获异常 → 崩溃报告页（独立进程 :crash），须在日志初始化之后
+        CrashHandler.init(this)
     }
 
 

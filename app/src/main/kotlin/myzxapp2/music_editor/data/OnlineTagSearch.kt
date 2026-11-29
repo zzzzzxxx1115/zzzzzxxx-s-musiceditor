@@ -2,6 +2,7 @@ package myzxapp2.music_editor.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.annotation.StringRes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -11,6 +12,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
+import myzxapp2.music_editor.R
+import myzxapp2.music_editor.util.Strs
 import java.io.IOException
 import java.net.URLEncoder
 import java.time.Instant
@@ -51,13 +54,21 @@ import kotlin.coroutines.resumeWithException
  */
 object OnlineTagSearch {
 
-    /** 可选数据源（UI 上用 FilterChip 一排切换）。 */
-    enum class TagSource(val label: String) {
-        ALL("全部"),
-        NETEASE("网易云"),
-        QQ("QQ音乐"),
-        ITUNES("iTunes"),
-        MUSICBRAINZ("MusicBrainz"),
+    /**
+     * 可选数据源（UI 上用 FilterChip 一排切换）。
+     * 显示名一律放 strings.xml，这里只持资源 ID；
+     * [label] 供数据层（结果徽标）取当前文本，Compose 侧用 labelRes()。
+     */
+    enum class TagSource(@StringRes val resId: Int) {
+        ALL(R.string.src_all),
+        NETEASE(R.string.src_netease),
+        QQ(R.string.src_qq),
+        ITUNES(R.string.src_itunes),
+        MUSICBRAINZ(R.string.src_musicbrainz),
+        ;
+
+        /** 当前语言的源名（数据层用，非 Composable）。 */
+        val label: String get() = Strs.get(resId)
     }
 
     /** 一条在线搜索结果（对应参考应用结果列表里的一行）。 */
@@ -73,7 +84,7 @@ object OnlineTagSearch {
         val discCount: Int,      // 总碟数
         val artworkUrl: String,  // 高清封面 URL（写回文件用）
         val thumbnailUrl: String = "", // 列表小图 URL
-        val source: String = "iTunes", // 数据源徽标
+        val source: String = TagSource.ITUNES.label, // 数据源徽标（文案见 strings.xml）
         /** 歌词平台原生 ID（网易歌曲 id / QQ songmid），点选后据此拉 LRC。 */
         val lyricId: String = "",
         /** 歌词来源平台：netease / qq（iTunes/MB 无歌词接口，留空）。 */
@@ -519,7 +530,7 @@ object OnlineTagSearch {
     suspend fun fetchLyrics(result: OnlineResult): String = withContext(Dispatchers.IO) {
         lastLyricError = ""
         if (result.lyricId.isBlank()) {
-            lastLyricError = "该结果无歌词源（${result.source}）"
+            lastLyricError = Strs.get(R.string.lyric_err_no_source, result.source)
             return@withContext ""
         }
         try {
@@ -531,7 +542,7 @@ object OnlineTagSearch {
                     val lrc = o.optJSONObject("lrc")?.optString("lyric").orEmpty()
                     val tlrc = o.optJSONObject("tlyric")?.optString("lyric").orEmpty()
                     if (lrc.isBlank()) {
-                        lastLyricError = "网易云返回空歌词（纯音乐或接口拒绝）"
+                        lastLyricError = Strs.get(R.string.lyric_err_netease_empty)
                         ""
                     } else mergeTranslation(lrc, tlrc)
                 }
@@ -549,17 +560,20 @@ object OnlineTagSearch {
                     val lrc = decodeMaybeBase64(o.optString("lyric"))
                     val tlrc = decodeMaybeBase64(o.optString("trans"))
                     if (lrc.isBlank()) {
-                        lastLyricError = "QQ返回空歌词（retcode=${o.optInt("retcode", -1)}）"
+                        lastLyricError = Strs.get(R.string.lyric_err_qq_empty, o.optInt("retcode", -1))
                         ""
                     } else mergeTranslation(lrc, tlrc)
                 }
                 else -> {
-                    lastLyricError = "未知歌词源：${result.lyricSource}"
+                    lastLyricError = Strs.get(R.string.lyric_err_unknown_source, result.lyricSource)
                     ""
                 }
             }
         } catch (t: Throwable) {
-            lastLyricError = "歌词请求失败：${t.message ?: t.javaClass.simpleName}"
+            lastLyricError = Strs.get(
+                R.string.lyric_err_request_failed,
+                t.message ?: t.javaClass.simpleName,
+            )
             ""
         }
     }
@@ -638,7 +652,9 @@ object OnlineTagSearch {
                         if (!resp.isSuccessful) {
                             if (cont.isActive) {
                                 cont.resumeWithException(
-                                    IllegalStateException("HTTP ${resp.code}")
+                                    IllegalStateException(
+                                        Strs.get(R.string.http_status_error, resp.code),
+                                    )
                                 )
                             }
                             return
@@ -665,7 +681,9 @@ object OnlineTagSearch {
                         if (!resp.isSuccessful) {
                             if (cont.isActive) {
                                 cont.resumeWithException(
-                                    IllegalStateException("HTTP ${resp.code}")
+                                    IllegalStateException(
+                                        Strs.get(R.string.http_status_error, resp.code),
+                                    )
                                 )
                             }
                             return

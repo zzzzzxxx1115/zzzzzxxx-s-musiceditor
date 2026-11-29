@@ -15,6 +15,8 @@ mt-data-files-provider = "v1.0.0"
 okhttp = "4.12.0"
 # 图片加载：Coil 3（Compose 原生图片库，官方推荐替代 Glide）
 coil = "3.1.0"
+# 启动屏（Android 12 以下的兼容 splash）
+splashScreen = "1.0.1"
 
 [plugins]
 # Android 构建插件
@@ -25,6 +27,8 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 [libraries]
 # Android 核心 Kotlin 扩展
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+# 启动屏（core-splashscreen：Android 12 以下的兼容 splash，API 31+ 走系统原生）
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashScreen" }
 # 生命周期感知的协程作用域（lifecycleScope）
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
 # 在 Compose 中获取 ViewModel

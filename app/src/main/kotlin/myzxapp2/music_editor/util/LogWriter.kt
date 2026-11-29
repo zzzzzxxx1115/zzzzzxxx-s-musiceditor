@@ -153,20 +153,27 @@ object LogWriter {
         if (s == null) "null" else TextUtils.htmlEncode(s).replace("\n", "<br>")
 
     /** 首次写入时注入的完整样式头（原实现放 strings.xml，这里内联）。 */
-    private fun styleBlock(): String = """
+    private fun styleBlock(): String = 
+"""
 <!DOCTYPE html>
 <html lang="zh">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MusicTagEditor Log</title>
+<title>朕的音乐 Log</title>
 <style>
-body{background:#101418;color:#d8e0e8;font-family:monospace,sans-serif;font-size:13px;margin:12px;line-height:1.5}
-p{margin:0 0 2px 0}
-.history-time{color:#5f7a8f;font-size:11px}
-.history-title{color:#9fd0ff;border-left:3px solid #3d6a8a;padding-left:8px;margin-bottom:10px;white-space:pre-wrap;word-break:break-all}
+body { font-family: sans-serif; margin: 16px; background: #fafafa; color: #222; }
+p.history-time { color: #888; font-size: 12px; margin: 14px 0 2px; border-top: 1px solid #eee; padding-top: 8px; }
+a.history-link { display: block; margin: 0 0 4px; font-size: 14px; word-break: break-all; color: #212121; text-decoration: none; }
+a.history-link:active { opacity: 0.6; }
+@media (prefers-color-scheme: dark) {
+  body { background: #121212; color: #ddd; }
+  p.history-time { border-top-color: #333; }
+  a.history-link { color: #121212; }
+}
 </style>
 </head>
 <body>
+<h3>朕的音乐日志</h3>
 """
 }

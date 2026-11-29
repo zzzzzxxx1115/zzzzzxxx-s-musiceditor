@@ -1,26 +1,38 @@
 [
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/drawable_icon.png.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/drawable/icon.png"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/xml_locales_config.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/xml/locales_config.xml"
     },
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/xml_backup_rules.xml.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/xml/backup_rules.xml"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/xml_backup_rules.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/xml/backup_rules.xml"
     },
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/mipmap_ic_launcher.xml.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/mipmap/ic_launcher.xml"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/xml_data_extraction_rules.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/xml/data_extraction_rules.xml"
     },
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/xml_file_paths.xml.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/xml/file_paths.xml"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/xml_app_widget_info.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/xml/app_widget_info.xml"
     },
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/mipmap_ic_launcher_round.xml.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/mipmap/ic_launcher_round.xml"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/mipmap_ic_launcher_round.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/mipmap/ic_launcher_round.xml"
     },
     {
-        "merged": "myzxapp2.music_editor.app-debug-42:/xml_data_extraction_rules.xml.flat",
-        "source": "myzxapp2.music_editor.app-main-44:/xml/data_extraction_rules.xml"
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/layout_app_widget_layout.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/layout/app_widget_layout.xml"
+    },
+    {
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/mipmap_ic_launcher.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/mipmap/ic_launcher.xml"
+    },
+    {
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/xml_file_paths.xml.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/xml/file_paths.xml"
+    },
+    {
+        "merged": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-debug-43:/drawable_icon.png.flat",
+        "source": "/data/data/com.acside/files/home/.gradle/daemon/9.8.2/myzxapp2.music_editor.app-main-45:/drawable/icon.png"
     }
 ]

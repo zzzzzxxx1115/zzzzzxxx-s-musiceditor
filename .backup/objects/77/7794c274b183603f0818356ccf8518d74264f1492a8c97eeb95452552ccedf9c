@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">朕的音乐</string>
+    <!-- 桌面小部件在系统"小部件列表"里显示的名字 -->
+    <string name="widget_launcher_label">朕的音乐</string>
+</resources>

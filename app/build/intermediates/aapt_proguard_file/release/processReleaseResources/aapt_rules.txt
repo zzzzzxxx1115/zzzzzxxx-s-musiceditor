@@ -4,5 +4,7 @@
 -keep class androidx.startup.InitializationProvider { <init>(); }
 -keep class bin.mt.file.content.MTDataFilesProvider { <init>(); }
 -keep class bin.mt.file.content.MTDataFilesWakeUpActivity { <init>(); }
+-keep class myzxapp2.music_editor.CrashReportActivity { <init>(); }
 -keep class myzxapp2.music_editor.MainActivity { <init>(); }
 -keep class myzxapp2.music_editor.MusicApplication { <init>(); }
+-keep class myzxapp2.music_editor.widget.AppLauncherWidgetProvider { <init>(); }
