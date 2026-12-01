@@ -1,8 +1,0 @@
-myzxapp2.music_editor.app-pngs-0 /storage/emulated/0/AndroidCSProjects/musictageditor/app/build/generated/res/pngs/debug
-myzxapp2.music_editor.app-updated_navigation_xml-1 /storage/emulated/0/AndroidCSProjects/musictageditor/app/build/generated/updated_navigation_xml/debug
-myzxapp2.music_editor.app-packageDebugResources-2 /storage/emulated/0/AndroidCSProjects/musictageditor/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-myzxapp2.music_editor.app-packageDebugResources-3 /storage/emulated/0/AndroidCSProjects/musictageditor/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-myzxapp2.music_editor.app-debug-4 /storage/emulated/0/AndroidCSProjects/musictageditor/app/build/intermediates/merged_res/debug/mergeDebugResources
-myzxapp2.music_editor.app-debug-5 /storage/emulated/0/AndroidCSProjects/musictageditor/app/src/debug/res
-myzxapp2.music_editor.app-main-6 /storage/emulated/0/AndroidCSProjects/musictageditor/app/src/main/res
-gradleHome-0 /data/data/com.acside/files/home/.gradle
