@@ -1,0 +1,24 @@
+# Gradle
+.gradle/
+build/
+
+# Android build outputs
+app/build/
+
+# Kotlin
+*.kotlin_module
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local backups / misc
+.backup/
+.acside/
+*.lock

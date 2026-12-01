@@ -61,7 +61,7 @@ versionCode = (buildTime.toEpochSecond(ZoneOffset.UTC) / 60).toInt()
 // 版本名 versionName：面向用户展示的版本字符串
 // 格式："1.0beta_" + 构建时间（精确到秒），例如 1.0beta_20261129_143005
 // beta 标识表示测试版；时间戳便于区分每次构建的产物
-versionName = "1.1_beta_${buildTime.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}"
+versionName = "26_${buildTime.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}"
 
 // 仪器化测试运行器：执行 androidTest 目录下设备端测试时使用的入口类
 // 使用 AndroidX 提供的标准运行器即可

@@ -73,8 +73,13 @@ object Mp4TagReader {
      *
      * @param loadArtwork false = 跳过 covr 的位图解码（列表批量读取时
      *                    关掉设置里的「加载内嵌封面」，省掉最大一块开销）
+     * @param fullArtwork true = 封面按原始分辨率解码（编辑页大图专用）
      */
-    fun read(file: File, loadArtwork: Boolean = true): Result {
+    fun read(
+        file: File,
+        loadArtwork: Boolean = true,
+        fullArtwork: Boolean = false,
+    ): Result {
         val items = HashMap<String, ByteArray>()
 
         RandomAccessFile(file, "r").use { raf ->
@@ -149,7 +154,7 @@ object Mp4TagReader {
             lyrics = text("\u00A9lyr"),
         )
 
-        val artwork = items["covr"]?.let { decodeSampledBitmap(it) }
+        val artwork = items["covr"]?.let { decodeSampledBitmap(it, fullArtwork) }
 
         // ---- 音频头：用系统解码器取，稳且不用手写 mvhd/stsd ----
         var durationMs = 0L
@@ -235,18 +240,27 @@ object Mp4TagReader {
         return out
     }
 
-    /** 低质量采样解码内嵌封面：长边 ≤256 + RGB_565，防 OOM 且大幅省内存/GC。 */
-    private fun decodeSampledBitmap(data: ByteArray): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / sample > MAX_ARTWORK_SIZE ||
-            bounds.outHeight / sample > MAX_ARTWORK_SIZE
-        ) sample *= 2
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.RGB_565
-        }
-        BitmapFactory.decodeByteArray(data, 0, data.size, opts)
-    }.getOrNull()
+    /**
+     * 解码内嵌封面。
+     *
+     * 默认（列表批量）：长边 ≤256 + RGB_565，防 OOM 且大幅省内存/GC。
+     * fullSize=true（编辑页大图）：不采样、ARGB_8888，保留原始分辨率与色深。
+     */
+    private fun decodeSampledBitmap(data: ByteArray, fullSize: Boolean = false): Bitmap? =
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+            var sample = 1
+            if (!fullSize) {
+                while (bounds.outWidth / sample > MAX_ARTWORK_SIZE ||
+                    bounds.outHeight / sample > MAX_ARTWORK_SIZE
+                ) sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig =
+                    if (fullSize) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
+            }
+            BitmapFactory.decodeByteArray(data, 0, data.size, opts)
+        }.getOrNull()
 }

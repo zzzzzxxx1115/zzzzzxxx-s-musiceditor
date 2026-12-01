@@ -10,4 +10,6 @@
     <external-path name="external_root" path="." />
     <!-- 应用私有外部目录（兜底，某些 ROM 上录音会落在 MediaStore 的这里） -->
     <external-files-path name="external_files" path="." />
+    <!-- 应用私有缓存目录：分享封面时把 JPEG 写到这里再转 content:// -->
+    <cache-path name="cache" path="." />
 </paths>

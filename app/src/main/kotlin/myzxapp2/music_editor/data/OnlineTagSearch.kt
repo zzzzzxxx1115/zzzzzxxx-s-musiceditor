@@ -520,7 +520,7 @@ object OnlineTagSearch {
      * 下载选中结果的歌词（LRC 文本，用户点选结果后调用）。
      *
      * 只有网易云 / QQ 结果携带歌词 ID（iTunes / MusicBrainz 无公开歌词接口）。
-     * 原文 + 译文按设置里的连接符逐行拼接（对齐参考应用 connectors_lyric_and_tlyric）。
+     * 只取原文，不做任何译文拼接。
      * 失败 / 无歌词返回空串 —— 标签照常填入，只是歌词留原值。
      * 失败原因写入 [lastLyricError]，UI 可提示，不再静默吞掉。
      */
@@ -540,11 +540,12 @@ object OnlineTagSearch {
                         "?id=${result.lyricId}&lv=1&tv=1"
                     val o = JSONObject(neteaseGet(url))
                     val lrc = o.optJSONObject("lrc")?.optString("lyric").orEmpty()
-                    val tlrc = o.optJSONObject("tlyric")?.optString("lyric").orEmpty()
+                    val tlyric = o.optJSONObject("tlyric")?.optString("lyric").orEmpty()
                     if (lrc.isBlank()) {
                         lastLyricError = Strs.get(R.string.lyric_err_netease_empty)
                         ""
-                    } else mergeTranslation(lrc, tlrc)
+                    } else if (tlyric.isBlank()) lrc
+                    else mergeLrcWithTranslation(lrc, tlyric)
                 }
                 "qq" -> {
                     // nobase64=1 时 lyric 是明文；部分接口版本仍返回 base64，做兜底
@@ -558,11 +559,10 @@ object OnlineTagSearch {
                         .build()
                     val o = JSONObject(client.newCall(req).awaitBodyString())
                     val lrc = decodeMaybeBase64(o.optString("lyric"))
-                    val tlrc = decodeMaybeBase64(o.optString("trans"))
                     if (lrc.isBlank()) {
                         lastLyricError = Strs.get(R.string.lyric_err_qq_empty, o.optInt("retcode", -1))
                         ""
-                    } else mergeTranslation(lrc, tlrc)
+                    } else lrc
                 }
                 else -> {
                     lastLyricError = Strs.get(R.string.lyric_err_unknown_source, result.lyricSource)
@@ -578,6 +578,32 @@ object OnlineTagSearch {
         }
     }
 
+    /** 把原文 LRC 和译文 LRC 按时间戳逐行直接拼接（译文跟在原文同一行）。 */
+    private fun mergeLrcWithTranslation(lrc: String, tlyric: String): String {
+        val origLines = lrc.lines()
+        val transLines = tlyric.lines()
+        val transMap = mutableMapOf<String, String>()
+        for (line in transLines) {
+            val ts = line.substringBefore(']').removePrefix("[")
+            transMap[ts] = line
+        }
+        return buildString {
+            for (line in origLines) {
+                val ts = line.substringBefore(']').removePrefix("[")
+                val trans = transMap[ts]
+                if (trans != null) {
+                    // 原文时间戳 + 原文内容 + 译文时间戳 + 译文内容，同一行
+                    append(line.trimEnd())
+                    append(trans.substringAfter(']'))
+                    append('\n')
+                } else {
+                    append(line)
+                    append('\n')
+                }
+            }
+        }.trimEnd()
+    }
+
     /** 若字符串不含 LRC 时间戳且像 base64，则解码；否则原样返回。 */
     private fun decodeMaybeBase64(s: String): String {
         val t = s.trim()
@@ -586,36 +612,6 @@ object OnlineTagSearch {
         return runCatching {
             String(android.util.Base64.decode(t, android.util.Base64.DEFAULT), Charsets.UTF_8)
         }.getOrDefault(t)
-    }
-
-    /**
-     * 把译文 LRC 按时间戳逐行拼到原文后面（参考应用同款行为）。
-     * 时间戳形如 [mm:ss.xx]；译文缺失的行保持原文不动。
-     */
-    private fun mergeTranslation(lrc: String, tlrc: String): String {
-        val main = lrc.trim()
-        val trans = tlrc.trim()
-        if (main.isEmpty()) return ""
-        if (trans.isEmpty()) return main
-        val connector = AppSettingsStore.lyricTranslationConnector
-        // 译文按时间戳建索引：[00:12.34] -> 译文文本（可能多个时间戳共享一行）
-        val timeRegex = Regex("\\[\\d{2}:\\d{2}(?:[.:]\\d{2,3})?]")
-        val transMap = HashMap<String, String>()
-        trans.lineSequence().forEach { line ->
-            val tags = timeRegex.findAll(line).map { it.value }.toList()
-            val text = line.replace(timeRegex, "").trim()
-            if (text.isNotEmpty()) tags.forEach { transMap[it] = text }
-        }
-        if (transMap.isEmpty()) return main
-        return main.lineSequence().joinToString("\n") { line ->
-            val text = line.replace(timeRegex, "").trim()
-            // 元信息行（[ti:…] 等）与空行不拼译文
-            if (text.isEmpty() || text.contains(":") && !timeRegex.containsMatchIn(line)) {
-                return@joinToString line
-            }
-            val t = timeRegex.findAll(line).firstNotNullOfOrNull { transMap[it.value] }
-            if (t != null && t != text) line + connector + t else line
-        }
     }
 
     /**

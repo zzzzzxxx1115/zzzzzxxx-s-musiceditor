@@ -62,6 +62,52 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val storageRoot: File = Environment.getExternalStorageDirectory()
 
     // ------------------------------------------------------------------
+    // 分享缓存目录（由 MainActivity 注入）
+    // ------------------------------------------------------------------
+
+    /**
+     * 分享缓存目录的绝对路径（= cacheDir/shared_incoming）。
+     *
+     * 【用途】分享进来的 content:// 文件会被拷到这里，然后列表跳到这个目录、
+     * 编辑页打开副本。用户在编辑页按返回时，MusicListScreen/MainActivity
+     * 需要知道"当前目录是分享副本目录"，以便走"finish + 重启 Activity"路径，
+     * 恢复到"上次启动目录"而不是继续留在缓存目录里。
+     *
+     * 由 MainActivity.onCreate 里调用 setSharedIncomingDir 注入（因为 ViewModel
+     * 拿不到 cacheDir，那是 Activity/Context 的东西）。
+     */
+    private var sharedIncomingDirPath: String? = null
+
+    /** MainActivity 注入分享缓存目录的绝对路径。 */
+    fun setSharedIncomingDir(path: String?) {
+        sharedIncomingDirPath = path
+    }
+
+    /**
+     * 当前浏览目录是否就是分享缓存目录。
+     * 用于"从编辑页返回"与"系统返回键"判断，避免用户被困在缓存目录。
+     */
+    fun isInSharedIncomingDir(): Boolean {
+        val root = sharedIncomingDirPath ?: return false
+        return _currentDir.value.absolutePath == root
+    }
+
+    /**
+     * 「上次启动目录」的绝对路径：即 prefs 里 KEY_LAST_DIR 记录的值。
+     * 无记录 / 记录无效（被删/不再是目录/越出存储根）时回落到存储根。
+     *
+     * 方案 B 里被 MainActivity 用于重启 Activity 时携带 restore_dir。
+     */
+    fun lastLaunchDirPath(): String {
+        val saved = prefs.getString(KEY_LAST_DIR, null)
+        val f = saved?.let { File(it) }
+        return if (f != null && f.isDirectory &&
+            f.absolutePath.startsWith(storageRoot.absolutePath)
+        ) f.absolutePath
+        else storageRoot.absolutePath
+    }
+
+    // ------------------------------------------------------------------
     // UI 状态
     // ------------------------------------------------------------------
 
@@ -383,6 +429,54 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         openDirectory(target)
     }
 
+    /**
+     * 分享入口：从其它应用收到音乐文件后，跳到该文件所在的目录。
+     *
+     * 与普通 openDirectory 的唯一区别：分享落地【不写 prefs】——用户并没有
+     * 主动浏览这个目录，把它记成"上次目录"会让下次启动跳到用户没去过的位置，
+     * 违背"记住上次浏览目录"的语义；用户之后手动翻页时再由 openDirectory 接管。
+     *
+     * 权限门槛由调用方（MainActivity.handleSharedMusic）先行判定：
+     * 外部存储路径无 MANAGE_EXTERNAL_STORAGE 时直接跳过，本方法不再重复检查。
+     */
+    fun acceptSharedFile(dir: File) {
+        if (!dir.isDirectory) return
+        // ---- 分享落地：只上屏，不写 prefs（不污染"上次浏览目录"）----
+        _currentDir.value = dir
+        query.value = ""
+        startWatching(dir)
+        loadJob?.cancel()
+        // 目录换代：让上一目录遗留的分页协程自行退出（见 dirGen 说明）
+        dirGen++
+        allAudioIndexes = emptyList()
+        pagedEntries = emptyList()
+        parsedCount = 0
+        _audioLimit.value = Int.MAX_VALUE
+        _hasMore.value = false
+        _pagedStat.value = null
+        _loadingMore.value = false
+        loadJob = viewModelScope.launch {
+            _uiState.value = UiState.Loading(0, 0)
+            val entries = MusicRepository.listDirectory(dir)
+            _entries.value = entries
+            val audioIndexes = entries.withIndex().filter { !it.value.isDirectory }.map { it.index }
+            if (audioIndexes.isEmpty()) {
+                _uiState.value = UiState.Ready
+                return@launch
+            }
+            allAudioIndexes = audioIndexes
+            pagedEntries = entries
+            val paged = !AppSettingsStore.loadAllAtOnce
+            _audioLimit.value = if (paged) PAGE_SIZE else Int.MAX_VALUE
+            parseUpTo(if (paged) PAGE_SIZE else audioIndexes.size)
+            refreshHasMore()
+            LogWriter.log(
+                "DIR",
+                "分享落地目录：${dir.absolutePath}，音乐 ${audioIndexes.size} 首",
+            )
+        }
+    }
+
     // ------------------------------------------------------------------
     // 目录导航
     // ------------------------------------------------------------------
@@ -667,8 +761,18 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadMusicFile(path: String): MusicFile? {
         val file = File(path)
         if (!file.isFile) return null
-        return MusicRepository.readMusicFile(file)
+        // 编辑页：封面走原始分辨率解码（列表那张 256px 缩略图铺大图会糊）
+        return MusicRepository.readMusicFile(file, fullArtwork = true)
     }
+
+    /**
+     * 编辑页专用：按路径读内嵌封面的原始分辨率版本。
+     *
+     * 列表缓存命中时 [MusicFile.artwork] 是批量解码的低质量缩略图，
+     * 用它铺顶部大图会模糊，这里单独补一次全尺寸解码。
+     */
+    suspend fun loadFullArtwork(path: String): Bitmap? =
+        MusicRepository.readFullArtwork(File(path))
 
     /**
      * 删除文件（列表长按菜单）。成功后从当前列表移除该条目。

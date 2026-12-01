@@ -74,8 +74,17 @@
     <string name="set_load_artwork_sub">When off, artwork is not decoded at all while parsing the list, making large directories noticeably faster (the editor still reads the current track)</string>
     <string name="set_load_all">Load all music files at once</string>
     <string name="set_load_all_sub">On: parse all audio tags when entering a directory; Off: load 100 at a time and load the next batch when you reach the bottom of the list</string>
-    <string name="about_version">Version</string>
-    <string name="about_footer">My Music · zzzzzxxx&amp;qwen4max\nSupports MP3 / FLAC / M4A / OGG / OPUS / WAV / WMA / APE formats</string>
+    <string name="about_current_version">Current version %1$s</string>
+    <string name="update_checking">Checking the latest version…</string>
+    <string name="update_failed">Check failed: %1$s (tap to view releases)</string>
+    <string name="update_latest_label">Latest version</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_available">New version available · released %1$s</string>
+    <string name="update_download">Download update</string>
+<string name="about_footer">My Music · zzzzzxxx&amp;qwen4max\nSupports MP3 / FLAC / M4A / OGG / OPUS / WAV / WMA / APE formats</string>
+    <string name="about_author">Author: zzzzzxxx1115</string>
+    <string name="about_licenses">This app is open source under the MIT License</string>
+    <string name="about_source_code">View source code</string>
 
     <!-- ===== Tag editor ===== -->
     <string name="editor_reading">Reading file info…</string>
@@ -84,6 +93,8 @@
     <string name="editor_parse_failed">Unable to parse the embedded tags of this file</string>
     <string name="editor_change_artwork">Change artwork</string>
     <string name="editor_remove_artwork">Remove artwork</string>
+    <string name="editor_share_artwork">Share artwork</string>
+    <string name="editor_share_failed">Failed to share artwork</string>
     <string name="editor_meta_line">%1$s · %2$d kbps · %3$s</string>
     <string name="online_match_title">Match tags online</string>
     <string name="online_searching">Searching for matches…</string>

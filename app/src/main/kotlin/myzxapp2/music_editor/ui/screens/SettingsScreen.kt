@@ -1,7 +1,18 @@
 package myzxapp2.music_editor.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.ImageView
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -12,46 +23,70 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import myzxapp2.music_editor.R
 import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.ScrimMode
 import myzxapp2.music_editor.data.ThemeMode
+import myzxapp2.music_editor.data.UpdateChecker
+import kotlinx.coroutines.launch
+
+/** 关于页的"源代码"跳转地址。 */
+private const val GITHUB_URL =
+    "https://github.com/zzzzzxxx1115/zzzzzxxx-s-musiceditor"
 
 /** 设置项文案的中文名（不再硬编码，全部指回 strings.xml）。 */
 @Composable
@@ -83,51 +118,71 @@ private fun ScrimMode.subtitleRes(): String = stringResource(
 )
 
 /**
- * ============================================================================
- * 设置页 —— 复刻参考应用「音乐标签」SettingsActivity 里与"标签编辑体验"相关
- * 的设置项（跳过主题色 / 音乐源这类本项目不需要的条目）。
- * ============================================================================
+ * 设置页 —— 外观 / 目录列表 / 关于。
  *
- * 分组结构：
- *   1. 外观      —— 深色主题模式
- *   2. 目录列表  —— 显示隐藏文件 / 显示时长 / 显示封面
- *   3. 关于      —— 版本与说明 + 测试用报错按钮
+ * 卡片形变策略：
+ *   - 外观组、目录列表组、关于卡片：全部使用 [MorphCard]，按下时圆角
+ *     在 baseCorner ↔ pressedCorner 之间弹簧过渡；关于卡片 28dp ↔ 12dp，
+ *     其余卡片 24dp ↔ 12dp；
+ *   - 关于卡片的内部渐变 Banner 只跟随外壳【上方两角】变形，
+ *     下方两角保持直角（用 MorphCard 回传的实时 corner 单独裁）。
  *
- * 所有设置都通过 [AppSettingsStore] 读写：改完立即生效，无需重启，
- * 也不需要"确定"按钮。
- *
- * 大字号适配：所有可能变长的 Text 均加 maxLines/overflow；
- * chip 组使用 FlowRow 自动换行，避免 fontScale 较大时溢出。
- *
- * @param onBack 返回列表页
+ * 关于卡片纵向顺序：
+ *   Banner → 13 → 头像 → 12 → 应用名称 → 2 → 当前版本 → 1 → 作者
+ *   → 20 → 分割线 → 8 → 最新版本 → 8 → 分割线 → 底部按钮区
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val density = LocalDensity.current
-    // 1px 分割线（物理像素换算成 dp）
+    val context = LocalContext.current
     val hairline = with(density) { 1.toDp() }
-    // 顶栏实测高度（px，含状态栏）——用于给滚动内容加顶部留白
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     val topBarHeight = with(density) { topBarHeightPx.toDp() }
 
+    // ---- 版本更新检查状态 ----
+    val localVersion = remember { UpdateChecker.currentVersion(context) }
+    val scope = rememberCoroutineScope()
+    var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
+    val fetchUpdate: () -> Unit = {
+        if (updateState !is UpdateUiState.Loading) {
+            updateState = UpdateUiState.Loading
+            scope.launch {
+                updateState = UpdateChecker.fetchLatest()
+                    .fold(
+                        onSuccess = { UpdateUiState.Success(it) },
+                        onFailure = { UpdateUiState.Failed(it.message ?: "error") },
+                    )
+            }
+        }
+    }
+
+    // 进入设置页自动查一次最新 release
+    LaunchedEffect(Unit) { fetchUpdate() }
+
+    // 点击更新区块 → 跳浏览器看 Releases 页（有具体 release 就直达那条）
+    val openReleases: () -> Unit = {
+        val url = (updateState as? UpdateUiState.Success)?.release?.pageUrl
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: UpdateChecker.RELEASES_PAGE
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        // 顶栏自己处理状态栏 insets
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 内容区铺满整屏（滚动时会经过顶栏底下），zIndex 保证顶栏在上层
                     .zIndex(1f)
                     .onSizeChanged { topBarHeightPx = it.height }
-                    // 半透明顶栏：滚动内容隔着这层纱透出来
                     .background(
                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
                     )
                     .statusBarsPadding()
-                    // 与文件列表顶栏完全一致：状态栏下方再留 16dp
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp),
             ) {
                 Row(
@@ -136,7 +191,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.back),
@@ -146,13 +204,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                         stringResource(R.string.settings_title),
                         style = MaterialTheme.typography.titleLargeEmphasized,
                         fontWeight = FontWeight.Bold,
-                        // 大字号/长标题：单行省略，避免顶栏被撑高
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                // 与列表页一致：分割线上方留 4dp
                 HorizontalDivider(
                     modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
@@ -161,17 +217,12 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         },
     ) { _ ->
-        // 【半透明顶栏】不吃 Scaffold 的顶部 padding，让内容铺满整屏；
-        // 顶栏高度作为「滚动内容内部」的首部留白（必须排在 verticalScroll 之后，
-        // 才是在视口内留白 —— 静止时首组卡片位于顶栏下方，继续上滑时
-        // 条目会滚到半透明顶栏底下透出来）。
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(top = topBarHeight)
                 .padding(horizontal = 16.dp)
-                // 底部避开手势导航栏
                 .navigationBarsPadding(),
         ) {
             Spacer(Modifier.height(12.dp))
@@ -181,8 +232,6 @@ fun SettingsScreen(onBack: () -> Unit) {
             // ============================================================
             SettingsGroup(title = stringResource(R.string.settings_group_appearance)) {
                 SettingsLabel(stringResource(R.string.settings_theme_mode))
-                // 三选一：跟随系统 / 浅色 / 深色（对应参考应用 dark_theme）
-                // 使用 FlowRow：大字号/窄屏时自动换行，不再溢出
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -204,7 +253,6 @@ fun SettingsScreen(onBack: () -> Unit) {
 
                 Spacer(Modifier.height(14.dp))
                 SettingsLabel(stringResource(R.string.settings_scrim_mode))
-                // 三选一：半透明纱幕 / RenderEffect 高斯模糊 / 不遮罩
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -223,7 +271,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                // 说明当前选中的方案（含性能提示）
                 Text(
                     AppSettingsStore.loadingScrimMode.subtitleRes(),
                     style = MaterialTheme.typography.bodySmall,
@@ -269,41 +316,352 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             // ============================================================
-            // 3. 关于
+            // 3. 关于 —— 外壳按压形变（28dp ↔ 12dp）
+            //    渐变 Banner 只跟随外壳【上方两角】变形，下方两角保持直角。
+            //    纵向顺序：Banner → 13 → 头像 → 12 → 应用名称 → 2 → 当前版本
+            //             → 1 → 作者 → 20 → 分割线 → 8 → 最新版本
+            //             → 8 → 分割线 → 底部按钮区
             // ============================================================
-            SettingsGroup(title = stringResource(R.string.settings_group_about)) {
-                SettingsValueRow(
-                    title = stringResource(R.string.about_version),
-                    value = stringResource(R.string.about_version_value),
-                    enabled = false,
-                    onClick = {},
-                )
-                Text(
-                    stringResource(R.string.about_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                // ===== 测试用：触发空指针，验证全局异常捕捉 =====
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(
-                    onClick = {
-                        // 最简单方案：对 null 强制解包，抛 NullPointerException
-                        val crash: String? = null
-                        crash!!.length
-                    },
+            Text(
+                stringResource(R.string.settings_group_about),
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
+            )
+            MorphCard(
+                baseCorner = 28.dp,
+                pressedCorner = 12.dp,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) { _, corner ->
+                Column(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(R.string.test_crash_button))
+                    // ---- 1. 顶部渐变 Banner（只裁上方两角，跟随外壳实时圆角） ----
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(96.dp)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStart = corner,
+                                    topEnd = corner,
+                                )
+                            )
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.tertiaryContainer,
+                                    )
+                                )
+                            ),
+                    )
+
+                    // ---- 间距 13 ----
+                    Spacer(Modifier.height(13.dp))
+
+                    // ---- 2. 圆形头像（ImageView 方案，AndroidView 自身裁圆） ----
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AndroidView(
+                            factory = { ctx ->
+                                ImageView(ctx).apply {
+                                    setImageResource(R.mipmap.ic_launcher)
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                }
+                            },
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape),
+                        )
+                    }
+
+                    // ---- 间距 12 ----
+                    Spacer(Modifier.height(12.dp))
+
+                    // ---- 3. 应用名称 ----
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+
+                    // ---- 间距 2 ----
+                    Spacer(Modifier.height(2.dp))
+
+                    // ---- 4. 当前版本 ----
+                    Text(
+                        stringResource(R.string.about_current_version, localVersion),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    // ---- 5. 作者（顶部间距 1） ----
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        stringResource(R.string.about_author),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                    )
+
+                    // ---- 6. 分割线（作者与最新版本之间） ----
+                    Spacer(Modifier.height(20.dp))
+                    HorizontalDivider(
+                        thickness = hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    // ---- 7. 最新版本（纵向排布） ----
+                    UpdateCheckRow(
+                        state = updateState,
+                        localVersion = localVersion,
+                        onClick = openReleases,
+                    )
+
+                    // ---- 8. 分割线（最新版本与底部按钮之间） ----
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(
+                        thickness = hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+
+                    // ---- 9. 底部按钮区 ----
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL))
+                                )
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.Code, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.about_source_code),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                val crash: String? = null
+                                crash!!.length
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(R.string.test_crash_button),
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
-
             Spacer(Modifier.height(32.dp))
         }
     }
 }
 
-/** 一个设置分组：小标题 + 圆角卡片容器。 */
+// ============================================================================
+// 版本更新检查：状态 + 关于卡片里的展示块（纵向排布）
+// ============================================================================
+
+/** 检查更新的界面状态。 */
+private sealed interface UpdateUiState {
+    data object Idle : UpdateUiState
+    data object Loading : UpdateUiState
+    data class Success(val release: UpdateChecker.LatestRelease) : UpdateUiState
+    data class Failed(val reason: String) : UpdateUiState
+}
+
+/**
+ * 关于卡片中的“最新版本”区块（纵向排布）。
+ * 进入设置页时自动请求一次，展示 检查中 / 成功（已最新或有新版）/ 失败 三态；
+ * 整块可点，点击一律跳系统浏览器打开 GitHub Releases 页。
+ *
+ * 注意：UpdateChecker.LatestRelease 不再携带 APK 直链，
+ * 所以“下载”按钮与整块点击都走 release 页面。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UpdateCheckRow(
+    state: UpdateUiState,
+    localVersion: String,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val latest = (state as? UpdateUiState.Success)?.release
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // ---- 状态块（纵向） ----
+        when (state) {
+            UpdateUiState.Idle, UpdateUiState.Loading -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(13.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    stringResource(R.string.update_checking),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            is UpdateUiState.Failed -> {
+                Icon(
+                    Icons.Rounded.WarningAmber,
+                    null,
+                    Modifier.size(15.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    stringResource(R.string.update_failed, state.reason),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            is UpdateUiState.Success -> {
+                Text(
+                    stringResource(R.string.update_latest_label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    state.release.tag,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // ---- 发布日期 / 是否可更新 ----
+        if (latest != null) {
+            val isNewer = UpdateChecker.isNewer(latest.tag, localVersion)
+            Text(
+                if (isNewer) {
+                    stringResource(R.string.update_available, latest.publishedDate)
+                } else {
+                    stringResource(R.string.update_up_to_date)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isNewer) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // ---- 有新版才给“下载/查看”按钮 ----
+            // LatestRelease 不再带 apkUrl，点击统一跳 release 页面。
+            if (isNewer) {
+                Spacer(Modifier.height(6.dp))
+                FilledTonalButton(
+                    onClick = {
+                        val url = latest.pageUrl
+                            .takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                            ?: UpdateChecker.RELEASES_PAGE
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.update_download),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 通用形变卡片：外观组 / 目录列表组 / 关于卡片统一使用
+// ============================================================================
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MorphCard(
+    modifier: Modifier = Modifier,
+    baseCorner: Dp = 24.dp,
+    pressedCorner: Dp = 12.dp,
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    content: @Composable (shape: Shape, corner: Dp) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) pressedCorner else baseCorner,
+        animationSpec = spring(
+            dampingRatio = 0.7f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "morphCardCorner",
+    )
+    val shape = RoundedCornerShape(corner)
+
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        modifier = modifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = {},
+        ),
+    ) {
+        content(shape, corner)
+    }
+}
+
 @Composable
 private fun SettingsGroup(
     title: String,
@@ -315,19 +673,43 @@ private fun SettingsGroup(
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp),
     )
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    MorphCard(baseCorner = 24.dp) { _, _ ->
         Column(modifier = Modifier.padding(16.dp)) { content() }
     }
     Spacer(Modifier.height(16.dp))
 }
 
-/** 分组内的字段名小标题。 */
+/**
+ * 一行「左侧标签（弱化色）— 右侧值（主色，右对齐）」。
+ * 用于关于卡片里的「标签 — 值」信息行。
+ */
+@Composable
+private fun InfoRow(
+    label: String,
+    value: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
 @Composable
 private fun SettingsLabel(text: String) {
     Text(
@@ -338,7 +720,6 @@ private fun SettingsLabel(text: String) {
     )
 }
 
-/** 带开关的设置行：标题 + 说明 + Switch。 */
 @Composable
 private fun SwitchRow(
     title: String,
@@ -356,7 +737,6 @@ private fun SwitchRow(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
-                // 大字号下标题单行省略，避免整行过高
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -373,7 +753,7 @@ private fun SwitchRow(
     }
 }
 
-/** 带当前值的设置行（点击可编辑 / 跳转）。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsValueRow(
     title: String,
@@ -396,7 +776,10 @@ private fun SettingsValueRow(
         )
         Spacer(Modifier.width(12.dp))
         if (enabled) {
-            TextButton(onClick = onClick) {
+            TextButton(
+                onClick = onClick,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(
                     value,
                     style = MaterialTheme.typography.bodySmall,
@@ -411,7 +794,6 @@ private fun SettingsValueRow(
                 color = MaterialTheme.colorScheme.outline,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                // 大字号下限制右侧宽度，防止把左侧标题挤没
                 modifier = Modifier.widthIn(max = 200.dp),
             )
         }

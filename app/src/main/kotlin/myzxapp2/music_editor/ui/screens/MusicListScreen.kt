@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,7 +59,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +105,7 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.DirEntry
 import myzxapp2.music_editor.data.ScrimMode
@@ -113,41 +117,69 @@ import myzxapp2.music_editor.ui.components.sectionLabelOf
 import java.io.File
 
 /**
- * ============================================================================
- * 目录浏览页 —— 参考应用「音乐标签」的主界面（文件管理器式）
- * ============================================================================
+ * 目录浏览页 —— 参考应用「音乐标签」的主界面（文件管理器式）。
  *
- * 本轮改造要点（对齐用户的布局要求）：
- *  1. **顶栏改为固定静态结构**，不再用 LargeFlexibleTopAppBar 滚动折叠：
- *     一行「↑ 返回上一层 + 标题 + 搜索 + 菜单」，下方一条 1px 分割线
- *     （完全对应参考 XML 的 MaterialButton + MaterialDivider 1px 组合）；
- *  2. **搜索框收进顶栏**：点搜索图标展开，列表一滑动就自动收起；
- *  3. **重新加载 / 搜索 / 设置 都进菜单**，顶栏不再有刷新按钮；
- *  4. **列表项去掉逐项弹簧入场**（原动画在快速滑动时导致掉帧，已删除）；
- *  5. **读取标签时叠半透明纱幕**（不再用 RenderEffect 模糊——那会让 GPU
- *     每帧对全列表离屏模糊，滑动必卡），上层叠 LoadingIndicator（视觉）
- *     + LinearWavyProgressIndicator（真实进度 done/total）；
- *  6. **长按音乐文件**弹底部动作条：重命名 / 分享 / 删除；
- *  7. 音乐行右侧用**扩展名**（MP3 / FLAC…）替代原来的警告感叹号；
- *  8. 封面缩略图：有内嵌封面直接用，没有则用动态取色的深色占位块。
+ * ## 整体结构
  *
- * 副标题（目录统计）**不限行数**：文本有多长就显示多少行，不再截断。
- * 顶栏高度由 onSizeChanged 实测，列表顶部留白随副标题行数自适应。
+ * Scaffold
+ * ├── topBar  半透明顶栏（返回 / 标题 / 搜索 / 菜单 + 可折叠搜索框 + 1px 分割线）
+ * └── content
+ *     ├── 主体内容（按 UiState 分发：权限引导 / 列表 / 空态）
+ *     ├── 遮罩层（TRANSLUCENT 方案的半透明纱幕）
+ *     └── 加载面板（LoadingIndicator + 波浪进度条）
  *
- * @param onOpenFile     点击音频文件回调（携带绝对路径，导航到编辑页）
+ * 另有若干覆层状态：底部动作条（长按条目）、重命名 / 删除确认对话框。
+ *
+ * ## 设计要点
+ *
+ * 1. 顶栏为固定静态结构，不做滚动折叠式 TopAppBar：一行
+ *    「↑ 返回上一层 + 标题 + 搜索 + 菜单」，下方 1px 分割线。
+ * 2. 搜索框收进顶栏，点搜索图标展开；列表一滑动就自动收起并清焦点/键盘。
+ * 3. 重新加载 / 搜索 / 设置 收进右侧菜单，顶栏只留一个入口。
+ * 4. 列表项零动画：滚动/过滤/增删全部瞬时布局，避免掉帧。
+ * 5. 读取标签时按设置叠遮罩（外观 → 加载遮罩）：
+ *    - TRANSLUCENT：半透明纱幕，纯色 Box，GPU 开销≈0（默认）；
+ *    - BLUR：Modifier.blur(18.dp)（API 31+ 内部即系统
+ *      RenderEffect.createBlurEffect 的离屏模糊），且只在加载期间挂载，
+ *      加载结束立刻撤掉，滑动期零额外开销；
+ *    - NONE：不遮罩，只留中间加载面板。
+ *    加载面板叠 LoadingIndicator（视觉）+ LinearWavyProgressIndicator（真实进度）。
+ * 6. 长按音乐文件弹底部动作条：重命名 / 分享 / 删除。
+ * 7. 音乐行右侧用扩展名徽标（MP3 / FLAC…）替代原来的警告感叹号。
+ * 8. 封面缩略图：有内嵌封面直接用，没有则用动态取色的深色占位块。
+ *
+ * ## 布局细节
+ *
+ * - 顶栏背景用 surfaceContainer.copy(alpha = 0.82f)，配合 onSizeChanged
+ *   实测高度作为列表的顶部 contentPadding，列表可滚到半透明顶栏底下、隔纱透出。
+ * - 副标题（目录统计）不限行数：文本多长就显示多少行，不再截断；
+ *   顶栏高度随副标题行数自适应，列表顶部留白同步变化。
+ *
+ * @param viewModel 全局共享的 MusicViewModel（目录 / 标签 / 分页状态中枢）
+ * @param listState 列表滚动状态。必须由调用方（导航作用域之外）持有并传入：
+ *                  放进本函数 remember 的话，去编辑页时组合被销毁，位置就丢了。
+ *                  LazyListState 自身记录 firstVisibleItemIndex/offset，
+ *                  重新 attach 会自动回到原位置，无需额外恢复逻辑。
+ * @param onOpenFile 点击音频文件回调（携带绝对路径，导航到编辑页）
  * @param onOpenSettings 打开设置页
+ * @param pendingSharedFile 分享入口：onCreate/onNewIntent 提取到待打开文件时传入（非空即消费一次）
+ * @param onConsumeSharedFile 分享文件消费完毕回调
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MusicListScreen(
     viewModel: MusicViewModel,
+    listState: LazyListState = rememberLazyListState(),
     onOpenFile: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    pendingSharedFile: String? = null,
+    onConsumeSharedFile: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
 
+    // ---- 状态订阅 ----
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val entries by viewModel.visibleEntries.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -156,16 +188,19 @@ fun MusicListScreen(
     val hasMore by viewModel.hasMoreMusic.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
     val pagedStat by viewModel.pagedStat.collectAsStateWithLifecycle()
-    // 列表状态：滑动中要自动收起顶栏里的搜索框
-    val listState = rememberLazyListState()
 
     // ------------------------------------------------------------------
-    // 切目录（进入子目录 / ↑返回上一层）的整屏弹簧动效
+    // 切目录的整屏弹簧动效
     //
-    // 【为什么不用 AnimatedContent】AnimatedContent 在转场期间会同时存在
-    // 两个列表槽位，而两处都要挂同一个 LazyListState（一个 state 不能同时
-    // 绑两个 LazyLayout，会直接抛异常/丢滚动位置）。所以改成给内容容器
-    // 挂一层 graphicsLayer，用 Animatable 弹一次，列表实例始终只有一个。
+    // 为什么不用 AnimatedContent：转场期间会同时存在两个列表槽位，而两处
+    // 都要挂同一个 LazyListState（一个 state 不能同时绑两个 LazyLayout）。
+    // 所以改成给内容容器挂 graphicsLayer，用 Animatable 弹一次，
+    // 列表实例始终只有一个。
+    //
+    // 本 effect 每次进入组合都会跑（从编辑页/设置页返回也算）。只有 dirKey
+    // 真的变了才回顶部；否则会把「返回原目录」误判成「换目录」，
+    // 列表被强行拽回顶部。lastDirKey 初值即当前 dirKey，
+    // 首次组合天然落入「不相等？否」分支，不跳转。
     // ------------------------------------------------------------------
     val dirKey = currentDir.absolutePath
     var lastDirKey by remember { mutableStateOf(dirKey) }
@@ -174,6 +209,7 @@ fun MusicListScreen(
     val dirSpring = remember { Animatable(0f) }
 
     LaunchedEffect(dirKey) {
+        if (dirKey == lastDirKey) return@LaunchedEffect
         // 方向判定：新路径是旧路径的前缀（且更短）= 在往上走
         dirSpringSign = if (dirKey.length < lastDirKey.length &&
             lastDirKey.startsWith(dirKey)
@@ -181,14 +217,13 @@ fun MusicListScreen(
         lastDirKey = dirKey
         // 换目录一律回到顶部（否则上层目录会停在上次浏览的下标处）
         listState.scrollToItem(0)
-        // 从 1（=起始位移）弹回 0；spring 参数偏"有轻微回弹"的表现力手感
+        // 从 1（起始位移）弹回 0；spring 参数偏「有轻微回弹」的表现力手感
         dirSpring.snapTo(1f)
         dirSpring.animateTo(
             0f,
             spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
         )
     }
-
 
     // 顶栏搜索框是否展开
     var searchOpen by remember { mutableStateOf(false) }
@@ -210,21 +245,22 @@ fun MusicListScreen(
     // 整屏进度面板的可见条件：首批解析（Loading）与「滑到底部的分页续载」
     // 一律照常显示 —— 只要还在解析就有反馈。
     //
-    // 之前那个 bug 不是"显示了"，而是"一直显示"：loadMoreMusic 起的是独立
-    // 协程，切目录时取消不掉，_loadingMore 被孤儿协程打成 true 后再没人置回，
-    // 于是面板/底部转圈永久挂着。根因已在 MusicViewModel（dirGen + finally）
-    // 修掉：解析结束/作废/异常都保证 loadingMore 归位。
+    // 之前那个「面板一直挂着」的 bug 不是显示问题，而是 loadMoreMusic
+    // 起的是独立协程，切目录时取消不掉，_loadingMore 被孤儿协程打成 true
+    // 后再没人置回。根因已在 MusicViewModel（dirGen + finally）修掉：
+    // 解析结束 / 作废 / 异常都保证 loadingMore 归位。
     // ------------------------------------------------------------------
     val showPanel = loading || loadingMore
     // 遮罩方案由设置决定（外观 → 加载遮罩）：
-    //   TRANSLUCENT = 半透明纱幕（默认，开销≈0）
-    //   BLUR        = RenderEffect 高斯模糊（好看；每帧离屏渲染，大列表会掉帧，
-    //                 且只在【加载期间】启用，加载完立刻撤掉，不影响滑动）
+    //   TRANSLUCENT = 半透明纱幕（默认，纯色 Box，开销≈0）
+    //   BLUR        = Modifier.blur(18.dp)（API 31+ 内部即系统 RenderEffect
+    //                 离屏高斯模糊；只在加载期间挂载，加载结束立刻撤掉，
+    //                 不影响滑动）
     //   NONE        = 不遮罩，只留中间加载面板
     val scrimMode = AppSettingsStore.loadingScrimMode
 
     // 设置里改了「加载内嵌封面」后要重扫当前目录才看得出效果
-    // （开→补出缩略图，关→立刻清掉）。首次组合不触发，同 showHiddenFiles 的处理。
+    // （开→补出缩略图，关→立刻清掉）。首次组合不触发，同 showHiddenFiles。
     var artworkSettingInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(AppSettingsStore.loadArtwork) {
         if (!artworkSettingInitialized) {
@@ -256,6 +292,28 @@ fun MusicListScreen(
         }
     }
 
+    // ------------------------------------------------------------------
+    // 分享入口：收到待打开文件 → 跳到编辑页，然后清掉 pending。
+    //
+    // 为什么要等 uiState 就绪：分享落地时 acceptSharedFile 刚把目录换成
+    // 文件所在目录、首批还在解析。直接跳编辑页的话，编辑页读到的是旧列表
+    // ——文件可能还没进 _entries，findByPath 落空走磁盘兜底，虽然功能没错，
+    // 但多一次 IO；等 Ready 再跳，编辑页直接命中内存列表。
+    //
+    // 为什么用 LaunchedEffect(pendingSharedFile)：空 → 非空时自动触发，
+    // 与目录加载完成的时序自然对齐；消费后回调置空，本 effect 不再重入。
+    // ------------------------------------------------------------------
+    LaunchedEffect(pendingSharedFile) {
+        val path = pendingSharedFile ?: return@LaunchedEffect
+        // 等目录加载完成（Ready）再跳；NeedPermission（分享路径被权限门槛
+        // 拦下）时 pendingSharedFile 不会写入，也不会走到这里。
+        while (uiState is MusicViewModel.UiState.Loading) {
+            delay(50)
+        }
+        onOpenFile(path)
+        onConsumeSharedFile()
+    }
+
     // 列表一开始滑动就收起搜索框（并清焦点/键盘）
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
@@ -272,7 +330,6 @@ fun MusicListScreen(
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     val topBarHeight = with(density) { topBarHeightPx.toDp() }
 
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         // 顶栏自己处理状态栏 insets，避免 Scaffold 重复补一次
@@ -281,11 +338,11 @@ fun MusicListScreen(
             // ------------------------------------------------------------
             // 静态顶栏：返回(↑) + 标题 + 搜索 + 菜单，下方 1px 分割线
             //
-            // 【半透明】背景用 surfaceContainer.copy(alpha=0.82f)，同时
-            // 用 onSizeChanged 量出顶栏总高（含状态栏 + 展开的搜索框），
-            // 再把它作为列表的顶部 contentPadding —— 于是列表能滚到顶栏
-            // 底下、隔着纱幕透出来。onSizeChanged 必须排在 padding 之前
-            // （外侧），量到的才是包含 insets 的完整高度。
+            // 半透明：背景用 surfaceContainer.copy(alpha = 0.82f)，同时用
+            // onSizeChanged 量出顶栏总高（含状态栏 + 展开的搜索框），
+            // 再作为列表的顶部 contentPadding —— 于是列表能滚到顶栏底下、
+            // 隔着纱幕透出来。onSizeChanged 必须排在 padding 之前（外侧），
+            // 量到的才是包含 insets 的完整高度。
             // ------------------------------------------------------------
             Column(
                 modifier = Modifier
@@ -298,7 +355,7 @@ fun MusicListScreen(
                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
                     )
                     .statusBarsPadding()
-                    // 状态栏下方再留 16dp（原 10dp + 6dp），顶栏内容不贴边
+                    // 状态栏下方再留 16dp，顶栏内容不贴边
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp),
             ) {
                 Row(
@@ -309,7 +366,10 @@ fun MusicListScreen(
                 ) {
                     // 「↑」回到上一层目录（存储根目录隐藏，因为没有更上层）
                     if (!isRoot) {
-                        IconButton(onClick = { viewModel.goUp() }) {
+                        IconButton(
+                            onClick = { viewModel.goUp() },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(
                                 Icons.Rounded.ArrowUpward,
                                 contentDescription = stringResource(R.string.cd_parent_dir),
@@ -339,7 +399,7 @@ fun MusicListScreen(
                                 val base = stringResource(R.string.dir_stat, dirs, songs)
                                 // 先存局部变量：pagedStat 是委托属性，智能转换取不到
                                 val stat = pagedStat
-                                // 续载进行中：副标题直接报"读取标签 x/y"（与整屏面板同源）
+                                // 续载进行中：副标题直接报「读取标签 x/y」（与整屏面板同源）
                                 if (loadingMore && stat != null)
                                     stringResource(R.string.reading_tags, stat.first, stat.second)
                                 else {
@@ -369,6 +429,7 @@ fun MusicListScreen(
                                 focusManager.clearFocus()
                             }
                         },
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             Icons.Rounded.Search,
@@ -406,7 +467,7 @@ fun MusicListScreen(
                     )
                 }
 
-                // ---- 顶栏底部分割线：严格 1px（上方留 2dp 间距，不贴搜索框/按钮） ----
+                // ---- 顶栏底部分割线：严格 1px（上方留 4dp 间距） ----
                 HorizontalDivider(
                     modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
@@ -415,9 +476,8 @@ fun MusicListScreen(
             }
         },
     ) { _ ->
-        // 【半透明顶栏】这里刻意不吃 Scaffold 给的顶部 padding，
-        // 让内容区从屏幕顶部铺起、能滚到顶栏底下；
-        // 顶栏高度改为加进 DirList 的 contentPadding（见下），
+        // 半透明顶栏：这里刻意不吃 Scaffold 给的顶部 padding，让内容区从屏幕
+        // 顶部铺起、能滚到顶栏底下；顶栏高度改为加进 DirList 的 contentPadding，
         // 因此初始静止时条目仍在顶栏下方，只有滚动时才穿过半透明层。
         Box(
             modifier = Modifier
@@ -425,9 +485,9 @@ fun MusicListScreen(
         ) {
             // ============================================================
             // 主体内容：加载期间的表现由设置里的「加载遮罩」决定。
-            // BLUR 时才给整块内容挂 RenderEffect（离屏模糊），
-            // 加载结束 loading=false → blurRadiusPx 归 0 → 修饰符不挂，
-            // 滑动期永远零额外开销。
+            // BLUR 方案下给整块内容挂 Modifier.blur(18.dp)（API 31+ 内部即
+            // 系统 RenderEffect 离屏模糊）。加载结束 showPanel=false →
+            // 修饰符不挂 → 滑动期永远零额外开销。
             // ============================================================
             Box(
                 modifier = Modifier
@@ -436,8 +496,7 @@ fun MusicListScreen(
                     // dirSpring: 1 → 0 弹回。sign 决定位移方向：
                     //   进下层(+1) = 内容从下方浮起；返回上层(-1) = 从上方落回。
                     // 叠加轻微缩放与淡入，形成纵深（Material 分层推进的手感）。
-                    // 用 graphicsLayer 而非 AnimatedContent：列表实例必须唯一
-                    // （见 MusicListScreen 中 LazyListState 复用的限制说明）。
+                    // 用 graphicsLayer 而非 AnimatedContent：列表实例必须唯一。
                     .graphicsLayer {
                         val p = dirSpring.value
                         if (p != 0f) {
@@ -530,7 +589,7 @@ fun MusicListScreen(
                 // 进度数值有两个来源：
                 //   首批解析 → uiState.Loading(done, total)
                 //   滑到底部续载 → pagedStat（此时 uiState 已是 Ready，
-                //     parseUpTo 每批实时把"已解析/总数"写进去）
+                //     parseUpTo 每批实时把「已解析/总数」写进去）
                 // 拿不到确定值时退回不确定进度（只转圈，不画百分比）。
                 val panelProg: Pair<Int, Int>? = when (val st = uiState) {
                     is MusicViewModel.UiState.Loading ->
@@ -667,10 +726,14 @@ fun MusicListScreen(
                             viewModel.renameFile(target.file.absolutePath, newName)
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) {
+                TextButton(
+                    onClick = { renameTarget = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -696,6 +759,7 @@ fun MusicListScreen(
                         viewModel.deleteFile(target.file.absolutePath)
                         deleteTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         stringResource(R.string.delete),
@@ -704,7 +768,10 @@ fun MusicListScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
+                TextButton(
+                    onClick = { deleteTarget = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -714,9 +781,10 @@ fun MusicListScreen(
 
 /**
  * 顶栏右侧的「菜单」按钮。
- * 原来直接摆在顶栏上的"重新加载"和"过滤本目录"都收进这里，
- * 顶栏只留一个入口，视觉更干净（符合参考应用的 Toolbar 结构）。
+ * 重新加载与设置都收进这里，顶栏只留一个入口，视觉更干净
+ * （符合参考应用的 Toolbar 结构）。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MenuButton(
     onReload: () -> Unit,
@@ -724,7 +792,10 @@ private fun MenuButton(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(
+            onClick = { expanded = true },
+            shapes = IconButtonDefaults.shapes(),
+        ) {
             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.menu))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -771,9 +842,9 @@ private fun SheetAction(
 /**
  * 目录条目列表：文件夹行 + 音频行混排（仓库层已保证文件夹在前）。
  *
- * 【性能说明】按用户要求，列表项的**所有动画都已彻底删除**：
- * 既没有逐项的 Animatable 弹簧入场，也没有 animateItem() 的位移/淡变。
- * 滚动、过滤、增删时列表都只做瞬时布局，零动画开销，滑动最顺。
+ * 性能说明：列表项的所有动画都已彻底删除 —— 既没有逐项 Animatable 弹簧
+ * 入场，也没有 animateItem() 的位移/淡变。滚动、过滤、增删时列表都只做
+ * 瞬时布局，零动画开销，滑动最顺。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -798,7 +869,7 @@ private fun DirList(
         snapshotFlow {
             val info = listState.layoutInfo
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            // 减 1 是给底部的"加载更多"占位行留位置
+            // 减 1 是给底部的「加载更多」占位行留位置
             val reachedBottom = lastVisible >= info.totalItemsCount - 2
             Triple(lastVisible, info.totalItemsCount, reachedBottom)
         }.distinctUntilChanged()
@@ -838,7 +909,7 @@ private fun DirList(
                 }
             }
 
-            // ---- 分页模式的底部行：加载下一批时转圈，否则提示"上滑继续加载" ----
+            // ---- 分页模式的底部行：加载下一批时转圈，否则提示「上滑继续加载」 ----
             if (hasMore || loadingMore) {
                 item(key = "load_more_footer") {
                     Row(
@@ -895,8 +966,9 @@ private fun FolderRow(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = cardContainerColor(isError = false),
         ),
+        border = cardBorder(),
         modifier = modifier.combinedClickable(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -939,6 +1011,16 @@ private fun FolderRow(
     }
 }
 
+/** 填充底色（读取失败行始终用淡 errorContainer）。 */
+@Composable
+private fun cardContainerColor(isError: Boolean): Color =
+    if (isError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+    else MaterialTheme.colorScheme.surfaceContainerLow
+
+/** 描边：无（固定填充式）。 */
+@Composable
+private fun cardBorder(): BorderStroke? = null
+
 /**
  * 音频文件行：封面缩略图 + 标题/艺术家 + 扩展名徽标（+ 可选时长胶囊）。
  *
@@ -957,10 +1039,9 @@ private fun MusicRow(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (music?.readError == null)
-                MaterialTheme.colorScheme.surfaceContainerLow
-            else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
+            containerColor = cardContainerColor(music?.readError != null),
         ),
+        border = cardBorder(),
         modifier = modifier.combinedClickable(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -1035,7 +1116,7 @@ private fun MusicRow(
     }
 }
 
-/** 权限引导卡片：解释为何需要"所有文件访问"，一键跳设置。 */
+/** 权限引导卡片：解释为何需要「所有文件访问」，一键跳设置。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PermissionCard(onGrant: () -> Unit) {
@@ -1072,7 +1153,10 @@ private fun PermissionCard(onGrant: () -> Unit) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Spacer(Modifier.height(20.dp))
-                FilledTonalButton(onClick = onGrant) {
+                FilledTonalButton(
+                    onClick = onGrant,
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.perm_grant))
                 }
             }

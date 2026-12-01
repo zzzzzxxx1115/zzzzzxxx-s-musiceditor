@@ -176,10 +176,14 @@ object MusicRepository {
      * 保存后回读、重命名后回读这几处——用户正在编辑这首歌，
      * 封面必须显示（否则关着「加载封面」时编辑页会变成空白封面，
      * 再保存时还可能把原封面弄丢）。列表批量走 [readMusicFiles]。
+     *
+     * @param fullArtwork true = 封面按原始分辨率解码（不采样、ARGB_8888），
+     *                    编辑页大图专用；列表批量恒为 false（256px 低质量加载）。
      */
-    suspend fun readMusicFile(file: File): MusicFile = withContext(Dispatchers.IO) {
-        readMusicFileImpl(file, loadArtwork = true)
-    }
+    suspend fun readMusicFile(file: File, fullArtwork: Boolean = false): MusicFile =
+        withContext(Dispatchers.IO) {
+            readMusicFileImpl(file, loadArtwork = true, fullArtwork = fullArtwork)
+        }
 
     /**
      * 读取实现（每次都真正开 IO 解析，无缓存）。
@@ -190,14 +194,19 @@ object MusicRepository {
      * 列表里该行会以警告样式显示（文件名兜底）。
      *
      * @param loadArtwork false = 跳过封面解码（列表批量 + 设置关闭时）
+     * @param fullArtwork true = 封面原始分辨率解码（编辑页大图，见 [decodeSampledBitmap]）
      */
-    private fun readMusicFileImpl(file: File, loadArtwork: Boolean): MusicFile {
+    private fun readMusicFileImpl(
+        file: File,
+        loadArtwork: Boolean,
+        fullArtwork: Boolean = false,
+    ): MusicFile {
         // ---- MP4 家族（m4a/m4b/mp4/aac）走自研解析器 ----
         // jaudiotagger 解析 MP4 依赖 jcodec，而运行时会抛
         // NoSuchMethodException: FileTypeBox.<init>(Header)（依赖版本不兼容），
         // 表现为所有 m4a「无法解析标签 + 没有封面」。这里完全绕开它。
         if (file.extension.lowercase() in Mp4TagReader.EXTENSIONS) {
-            return readMp4(file, loadArtwork)
+            return readMp4(file, loadArtwork, fullArtwork)
         }
         return try {
             // 打开音频文件：jaudiotagger 按扩展名/文件头自动选择解析器
@@ -229,7 +238,7 @@ object MusicRepository {
             // 用采样解码转成 Bitmap；解码失败（数据损坏）时静默返回 null。
             // 设置里关掉「加载内嵌封面」时整步跳过（列表批量读取的主要开销）。
             val artwork = if (!loadArtwork) null else runCatching {
-                tag?.firstArtwork?.binaryData?.let { decodeSampledBitmap(it) }
+                tag?.firstArtwork?.binaryData?.let { decodeSampledBitmap(it, fullArtwork) }
             }.getOrNull()
 
             MusicFile(
@@ -269,9 +278,14 @@ object MusicRepository {
      * 的兜底记录（文件名 + 体积），单个坏文件不会拖垮整个目录的加载。
      *
      * @param loadArtwork false = 不解码内嵌封面（列表批量 + 设置关闭时）
+     * @param fullArtwork true = 封面按原始分辨率解码（编辑页大图）
      */
-    private fun readMp4(file: File, loadArtwork: Boolean): MusicFile = try {
-        val r = Mp4TagReader.read(file, loadArtwork)
+    private fun readMp4(
+        file: File,
+        loadArtwork: Boolean,
+        fullArtwork: Boolean = false,
+    ): MusicFile = try {
+        val r = Mp4TagReader.read(file, loadArtwork, fullArtwork)
         MusicFile(
             path = file.absolutePath,
             fileName = file.name,
@@ -462,25 +476,54 @@ object MusicRepository {
     }
 
     /**
-     * 按边界采样解码封面位图，防止超大内嵌图导致 OOM。
+     * 单独读取某个文件内嵌封面的「原始分辨率」版本（编辑页大图专用）。
+     *
+     * 列表批量缓存里的封面是 256px + RGB_565 的低质量版（为了几百行
+     * 滑动不掉帧），直接拿来铺编辑页顶部大图会糊。这里绕过缓存重读一次
+     * 磁盘，按原图尺寸 + ARGB_8888 解码。
+     */
+    suspend fun readFullArtwork(file: File): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (file.extension.lowercase() in Mp4TagReader.EXTENSIONS) {
+                Mp4TagReader.read(file, fullArtwork = true).artwork
+            } else {
+                AudioFileIO.read(file).tag?.firstArtwork?.binaryData
+                    ?.let { decodeSampledBitmap(it, fullSize = true) }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * 解码内嵌封面位图。
      *
      * 两步解码法：
      *   1. inJustDecodeBounds=true 只读宽高不分配像素内存；
      *   2. 计算 2 的幂采样率（inSampleSize），把长边压到 [MAX_ARTWORK_SIZE]
      *      以内后再真正解码。
+     *
+     * @param fullSize true = 不采样、按原始分辨率 + ARGB_8888 解码。
+     *                 编辑页大图/保存回读专用（列表批量恒传 false，
+     *                 继续享受 256px + RGB_565 的省内存路径）。
      */
-    private fun decodeSampledBitmap(data: ByteArray): Bitmap? {
+    private fun decodeSampledBitmap(data: ByteArray, fullSize: Boolean = false): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
         var sample = 1
-        while (bounds.outWidth / sample > MAX_ARTWORK_SIZE ||
-            bounds.outHeight / sample > MAX_ARTWORK_SIZE
-        ) sample *= 2
+        if (!fullSize) {
+            while (bounds.outWidth / sample > MAX_ARTWORK_SIZE ||
+                bounds.outHeight / sample > MAX_ARTWORK_SIZE
+            ) sample *= 2
+        }
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
-            // 低质量加载：RGB_565 每像素 2 字节（ARGB_8888 的一半），
-            // 封面照片没有透明通道，565 的色阶损失肉眼基本不可见
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = if (fullSize) {
+                // 原图原样：保留全部分辨率与色深
+                Bitmap.Config.ARGB_8888
+            } else {
+                // 低质量加载：RGB_565 每像素 2 字节（ARGB_8888 的一半），
+                // 封面照片没有透明通道，565 的色阶损失肉眼基本不可见
+                Bitmap.Config.RGB_565
+            }
         }
         return BitmapFactory.decodeByteArray(data, 0, data.size, opts)
     }

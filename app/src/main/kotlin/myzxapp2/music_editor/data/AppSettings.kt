@@ -40,7 +40,6 @@ object AppSettingsStore {
     private const val KEY_ARTWORK = "show_artwork"
     private const val KEY_LOAD_ARTWORK = "load_artwork"
     private const val KEY_ITUNES_COUNTRY = "itunes_country"
-    private const val KEY_LRC_CONNECTOR = "lyric_translation_connector"
     private const val KEY_SCRIM_MODE = "loading_scrim_mode"
     private const val KEY_LOAD_ALL = "load_all_at_once"
 
@@ -81,10 +80,6 @@ object AppSettingsStore {
     var itunesCountry by mutableStateOf("auto")
         private set
 
-    /** 原文 / 译文歌词的连接符（参考应用 connectors_lyric_and_tlyric）。 */
-    var lyricTranslationConnector by mutableStateOf(" / ")
-        private set
-
     /**
      * 列表加载期间的遮罩方案（见 [ScrimMode]）：
      * 纱幕（默认，性能最稳）/ 高斯模糊（好看但重）/ 不遮罩。
@@ -119,7 +114,6 @@ object AppSettingsStore {
         showArtwork = prefs.getBoolean(KEY_ARTWORK, true)
         loadArtwork = prefs.getBoolean(KEY_LOAD_ARTWORK, true)
         itunesCountry = prefs.getString(KEY_ITUNES_COUNTRY, "auto") ?: "auto"
-        lyricTranslationConnector = prefs.getString(KEY_LRC_CONNECTOR, " / ") ?: " / "
         loadingScrimMode = ScrimMode.from(prefs.getString(KEY_SCRIM_MODE, null))
         loadAllAtOnce = prefs.getBoolean(KEY_LOAD_ALL, true)
     }
@@ -171,18 +165,12 @@ object AppSettingsStore {
         persist { it.putString(KEY_ITUNES_COUNTRY, value) }
     }
 
-    fun applyLyricTranslationConnector(value: String) {
-        lyricTranslationConnector = value
-        persist { it.putString(KEY_LRC_CONNECTOR, value) }
-    }
-
     fun applyLoadingScrimMode(value: ScrimMode) {
         loadingScrimMode = value
         persist { it.putString(KEY_SCRIM_MODE, value.name) }
     }
 
-    /**
-     * 改「一次性加载全部音乐文件」后需要重新解析才能看到效果，
+    /** 改「一次性加载全部音乐文件」后需要重新解析才能看到效果，
      * 由调用方（设置页）负责触发重扫当前目录。
      */
     fun applyLoadAllAtOnce(value: Boolean) {

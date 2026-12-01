@@ -1,6 +1,8 @@
 package myzxapp2.music_editor.ui.screens
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.widget.Toast
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Button
@@ -53,6 +56,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -80,6 +84,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import myzxapp2.music_editor.R
@@ -88,6 +93,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import java.io.File
+import java.io.FileOutputStream
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import myzxapp2.music_editor.data.OnlineTagSearch
 import myzxapp2.music_editor.data.SaveRequest
@@ -267,8 +274,21 @@ fun TagEditorScreen(
         }
     }
 
-    // 当前应显示的封面：新图 > 原图（未删除时）> 渐变占位
-    val shownArtwork = newArtwork ?: file.artwork.takeIf { !removeArtwork }
+    // ------------------------------------------------------------------
+    // 【编辑页封面不压缩】列表批量缓存里的封面是 256px + RGB_565 的
+    // 低质量缩略图（那是给主页面列表滑动用的），铺到顶部大图会发糊。
+    // 这里单独后台补一次「原始分辨率 + ARGB_8888」解码。
+    // 用独立状态而不是改写 file.artwork：避免 MusicFile.copy 触发
+    // 自身 key 变化导致无限重启（只以 path 为 key，进页解码一次）。
+    // ------------------------------------------------------------------
+    var hdArtwork by remember(path) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(path) {
+        val f = File(path)
+        if (f.isFile) hdArtwork = viewModel.loadFullArtwork(path)
+    }
+
+    // 当前应显示的封面：新选图 > 原图高清版 > 列表缩略图 > 渐变占位
+    val shownArtwork = if (removeArtwork) newArtwork else newArtwork ?: hdArtwork ?: file.artwork
 
     // ------------------------------------------------------------------
     // 折叠头部的几何参数（全部换算成 px 参与滚动计算）
@@ -394,11 +414,16 @@ fun TagEditorScreen(
                                         (scaleOut(spring()) + fadeOut())
                                 },
                                 label = "saveIcon",
+                                modifier = Modifier.size(20.dp),
                             ) { isSaving ->
                                 if (isSaving) {
-                                    CircularWavyProgressIndicator(modifier = Modifier.size(20.dp))
+                                    CircularWavyProgressIndicator(modifier = Modifier.fillMaxSize())
                                 } else {
-                                    Icon(Icons.Rounded.Save, contentDescription = null)
+                                    Icon(
+                                        Icons.Rounded.Save,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 }
                             }
                             Spacer(Modifier.width(8.dp))
@@ -459,7 +484,11 @@ fun TagEditorScreen(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                // ---- 封面操作行：更换 / 移除（作用于头部显示的大图） ----
+                // ============================================================
+                // 封面操作区（作用于头部显示的大图）
+                //   第一行：更换封面 + 分享封面
+                //   第二行：移除封面（单独一行，破坏性操作用红色）
+                // ============================================================
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
                         onClick = {
@@ -475,7 +504,7 @@ fun TagEditorScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.editor_change_artwork))
                     }
-                    // 有封面时才显示"移除"（弹簧缩放进出）
+                    // 有封面时才显示"分享"（弹簧缩放进出）
                     AnimatedVisibility(
                         visible = shownArtwork != null,
                         enter = scaleIn(spring()) + fadeIn(),
@@ -483,21 +512,71 @@ fun TagEditorScreen(
                     ) {
                         TextButton(
                             onClick = {
-                                newArtwork = null
-                                removeArtwork = true
+                                // 把当前封面压成 JPEG 落到缓存目录，
+                                // 再经 FileProvider 转 content:// 交给系统分享面板
+                                val bmp = shownArtwork ?: return@TextButton
+                                runCatching {
+                                    val dir = File(context.cacheDir, "share").apply { mkdirs() }
+                                    File(dir, "artwork.jpg").delete()
+                                    val out = File(dir, "artwork.jpg")
+                                    FileOutputStream(out).use {
+                                        bmp.compress(Bitmap.CompressFormat.JPEG, 92, it)
+                                    }
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        out,
+                                    )
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "image/jpeg"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            },
+                                            null,
+                                        )
+                                    )
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        R.string.editor_share_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
-                            Icon(
-                                Icons.Rounded.Delete, null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(
-                                stringResource(R.string.editor_remove_artwork),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                            Text(stringResource(R.string.editor_share_artwork))
                         }
+                    }
+                }
+
+                // 移除封面：单独一行，放在上面那行按钮的下方
+                AnimatedVisibility(
+                    visible = shownArtwork != null,
+                    enter = scaleIn(spring()) + fadeIn(),
+                    exit = scaleOut(spring()) + fadeOut(),
+                ) {
+                    TextButton(
+                        onClick = {
+                            newArtwork = null
+                            removeArtwork = true
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete, null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.editor_remove_artwork),
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
 
@@ -756,7 +835,10 @@ fun TagEditorScreen(
                         .padding(top = with(density) { statusBarPx.toDp() })
                         .height(64.dp),
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         // 展开态给返回键一个半透明圆底，保证在浅色封面上可见
                         Surface(
                             shape = CircleShape,
