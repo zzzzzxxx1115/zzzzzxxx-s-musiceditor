@@ -520,7 +520,7 @@ object OnlineTagSearch {
      * 下载选中结果的歌词（LRC 文本，用户点选结果后调用）。
      *
      * 只有网易云 / QQ 结果携带歌词 ID（iTunes / MusicBrainz 无公开歌词接口）。
-     * 只取原文，不做任何译文拼接。
+     * 网易云会同时取原文 lrc 与译文 tlyric 并按时间戳合并（译文另起一行）。
      * 失败 / 无歌词返回空串 —— 标签照常填入，只是歌词留原值。
      * 失败原因写入 [lastLyricError]，UI 可提示，不再静默吞掉。
      */
@@ -578,27 +578,35 @@ object OnlineTagSearch {
         }
     }
 
-    /** 把原文 LRC 和译文 LRC 按时间戳逐行直接拼接（译文跟在原文同一行）。 */
+    /**
+     * 把原文 LRC 和译文 LRC 按时间戳合并：译文单独占一行，跟在原文行下面，
+     * 并保留自己的时间戳（同一时刻两行，播放器按行滚动即可先后显示原文与译文）。
+     * 同一时间戳有多条译文时全部保留。
+     */
     private fun mergeLrcWithTranslation(lrc: String, tlyric: String): String {
-        val origLines = lrc.lines()
-        val transLines = tlyric.lines()
-        val transMap = mutableMapOf<String, String>()
-        for (line in transLines) {
+        // 时间戳 -> 该时刻的译文整行列表（保持原顺序）
+        val transMap = LinkedHashMap<String, MutableList<String>>()
+        for (line in tlyric.lines()) {
+            if (!line.startsWith("[")) continue
             val ts = line.substringBefore(']').removePrefix("[")
-            transMap[ts] = line
+            if (ts.isBlank() || ts.contains('\n')) continue
+            // 丢掉没有时间戳内容的空行（[00:00.00] 后面什么都没有）
+            if (line.substringAfter(']').isBlank()) continue
+            transMap.getOrPut(ts) { mutableListOf() }.add(line.trimEnd())
         }
+
         return buildString {
-            for (line in origLines) {
-                val ts = line.substringBefore(']').removePrefix("[")
-                val trans = transMap[ts]
-                if (trans != null) {
-                    // 原文时间戳 + 原文内容 + 译文时间戳 + 译文内容，同一行
-                    append(line.trimEnd())
-                    append(trans.substringAfter(']'))
-                    append('\n')
-                } else {
-                    append(line)
-                    append('\n')
+            for (line in lrc.lines()) {
+                append(line.trimEnd())
+                append('\n')
+                if (line.startsWith("[")) {
+                    val ts = line.substringBefore(']').removePrefix("[")
+                    transMap[ts]?.let { transList ->
+                        for (t in transList) {
+                            append(t)
+                            append('\n')
+                        }
+                    }
                 }
             }
         }.trimEnd()

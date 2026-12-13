@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,6 +83,7 @@ import myzxapp2.music_editor.data.AppSettingsStore
 import myzxapp2.music_editor.data.ScrimMode
 import myzxapp2.music_editor.data.ThemeMode
 import myzxapp2.music_editor.data.UpdateChecker
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** 关于页的"源代码"跳转地址。 */
@@ -180,11 +182,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .zIndex(1f)
                     .onSizeChanged { topBarHeightPx = it.height }
                     .background(
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        if (AppSettingsStore.translucentTopBar)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        else
+                            MaterialTheme.colorScheme.surfaceContainer
                     )
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    .statusBarsPadding(),
             ) {
+                // inner Column = content padding only;
+                // divider outside padding -> full width.
+                Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -209,8 +216,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                 }
+                }
+                // divider outside padding -> full width;
+                // 4dp gap above via Spacer.
+                Spacer(Modifier.height(4.dp))
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
@@ -277,6 +287,52 @@ fun SettingsScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(
+                    title = stringResource(R.string.set_translucent_topbar),
+                    subtitle = stringResource(R.string.set_translucent_topbar_sub),
+                    checked = AppSettingsStore.translucentTopBar,
+                    onCheckedChange = { AppSettingsStore.applyTranslucentTopBar(it) },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.set_album_mode),
+                    subtitle = stringResource(R.string.set_album_mode_sub),
+                    checked = AppSettingsStore.albumMode,
+                    onCheckedChange = { AppSettingsStore.applyAlbumMode(it) },
+                )
+                if (AppSettingsStore.albumMode) {
+                    // 专辑列数：2..4 三档离散滑动条（steps=1 → 中间一个吸附点 = 3）。
+                    val columnsText = stringResource(R.string.set_album_columns)
+                    val valueText = stringResource(
+                        R.string.set_album_columns_value, AppSettingsStore.albumColumns,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                    ) {
+                        Text(
+                            columnsText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            valueText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = AppSettingsStore.albumColumns.toFloat(),
+                        onValueChange = {
+                            AppSettingsStore.applyAlbumColumns(it.roundToInt().coerceIn(2, 4))
+                        },
+                        valueRange = 2f..4f,
+                        steps = 1,
+                    )
+                }
             }
 
             // ============================================================
@@ -436,7 +492,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     )
 
                     // ---- 8. 分割线（最新版本与底部按钮之间） ----
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     HorizontalDivider(
                         thickness = hairline,
                         color = MaterialTheme.colorScheme.outlineVariant,

@@ -10,7 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +21,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +82,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -91,6 +97,7 @@ import myzxapp2.music_editor.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -460,13 +467,12 @@ fun TagEditorScreen(
                 // 这样用户能区分「文件本身没有标签」与「这个文件解析不了」，
                 // 不会再误以为"已经编辑过的文件没有读取信息"。
                 if (file.readError != null) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                        ),
+                    MorphCard(
+                        baseCorner = 20.dp,
+                        pressedCorner = 10.dp,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    ) { _, _ ->
                         Column(Modifier.padding(16.dp)) {
                             Text(
                                 stringResource(R.string.editor_parse_failed),
@@ -586,14 +592,13 @@ fun TagEditorScreen(
                 // 联网匹配入口卡片：点击【跳转独立搜索页】（参考应用
                 // SearchWebTagActivity 的交互——结果几十条，整页承载）
                 // ============================================================
-                Card(
+                MorphCard(
+                    baseCorner = 28.dp,
+                    pressedCorner = 12.dp,
                     onClick = { onOpenOnlineSearch(searchKeyword) },
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                     modifier = Modifier.fillMaxWidth(),
-                ) {
+                ) { _, _ ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(16.dp),
@@ -655,13 +660,12 @@ fun TagEditorScreen(
                 // 基本信息（原"基本"分组，直接平铺）
                 // ============================================================
                 SectionTitle(stringResource(R.string.section_basic))
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                MorphCard(
+                    baseCorner = 28.dp,
+                    pressedCorner = 12.dp,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
+                ) { _, _ ->
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(16.dp),
@@ -679,13 +683,12 @@ fun TagEditorScreen(
                 // 详细信息（原"详细"分组，直接平铺）
                 // ============================================================
                 SectionTitle(stringResource(R.string.section_detail))
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                MorphCard(
+                    baseCorner = 28.dp,
+                    pressedCorner = 12.dp,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
+                ) { _, _ ->
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(16.dp),
@@ -714,13 +717,12 @@ fun TagEditorScreen(
                 // 歌词（原"歌词"分组，直接平铺，多行大输入框）
                 // ============================================================
                 SectionTitle(stringResource(R.string.section_lyric))
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                MorphCard(
+                    baseCorner = 28.dp,
+                    pressedCorner = 12.dp,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
+                ) { _, _ ->
                     Column(Modifier.padding(16.dp)) {
                         TagField(stringResource(R.string.field_lyrics), tag.lyrics, minLines = 8) {
                             tag = tag.copy(lyrics = it)
@@ -879,6 +881,48 @@ fun TagEditorScreen(
                 )
             }
         }
+    }
+}
+
+// ============================================================================
+// 通用形变卡片：与设置页 SettingsScreen.MorphCard 同款 —— 按下时圆角
+// 在 baseCorner ↔ pressedCorner 之间弹簧过渡（28dp ↔ 12dp），松手弹回。
+// 联网匹配 / 基本信息 / 详细信息 / 歌词 / 解析失败提示统一使用，
+// 按压体验与设置页保持一致。
+// ============================================================================
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MorphCard(
+    modifier: Modifier = Modifier,
+    baseCorner: Dp = 24.dp,
+    pressedCorner: Dp = 12.dp,
+    onClick: () -> Unit = {},
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    content: @Composable (shape: Shape, corner: Dp) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) pressedCorner else baseCorner,
+        animationSpec = spring(
+            dampingRatio = 0.7f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "morphCardCorner",
+    )
+    val shape = RoundedCornerShape(corner)
+
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        modifier = modifier.clickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = onClick,
+        ),
+    ) {
+        content(shape, corner)
     }
 }
 

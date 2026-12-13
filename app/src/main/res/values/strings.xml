@@ -29,6 +29,7 @@
 <string name="dir_stat">%1$d 个文件夹 · %2$d 首音乐</string>
 <string name="dir_stat_paged">（已加载 %1$d/%2$d）</string>
 <string name="ext_fallback">FILE</string>
+    <string name="ext_folder">DIR</string>
 <string name="menu_reload">重新加载</string>
 <string name="menu_settings">设置</string>
 <string name="loading_more">正在加载…</string>
@@ -36,12 +37,16 @@
 
 <!-- 长按动作条 / 对话框 -->
 <string name="action_rename_file">重命名文件</string>
+<string name="action_rename_by_tag">按标签重命名（歌名-年份）</string>
+<string name="action_export_lrc">输出 LRC 文件</string>
 <string name="action_share_file">分享文件</string>
 <string name="action_delete_file">删除文件</string>
 <string name="rename_field_label">文件名（含扩展名）</string>
 <string name="delete_confirm">确定要永久删除「%1$s」吗？此操作不可撤销。</string>
 <string name="delete">删除</string>
 <string name="share_chooser">分享「%1$s」</string>
+<!-- 导出歌词后分享 LRC 的 chooser 标题（无占位符，固定文案） -->
+<string name="share_chooser_lrc">分享歌词文件</string>
 
 <!-- 权限引导卡 -->
 <string name="perm_title">需要文件访问权限</string>
@@ -79,6 +84,12 @@
 <string name="set_load_artwork_sub">关闭后列表解析时完全不解码封面，大目录明显更快（编辑页仍会读取当前这首）</string>
     <string name="set_load_all">一次性加载全部音乐文件</string>
 <string name="set_load_all_sub">开：进目录解析全部音频标签；关：每次只加载 100 个，滑到列表最底部再加载下一批</string>
+<string name="set_translucent_topbar">半透明顶栏</string>
+    <string name="set_translucent_topbar_sub">开：顶栏半透明，列表可滚到顶栏底下隔纱透出；关：顶栏用不透明实色</string>
+    <string name="set_album_mode">专辑模式</string>
+    <string name="set_album_mode_sub">开：列表改为瀑布流卡片（封面为主）；关：使用普通文件列表</string>
+    <string name="set_album_columns">专辑列数</string>
+    <string name="set_album_columns_value">%1$d 列</string>
 <string name="about_current_version">当前版本 %1$s</string>
 <string name="update_checking">正在检查最新版本…</string>
 <string name="update_failed">检查失败：%1$s（点击查看发布页）</string>
@@ -130,6 +141,8 @@
 <!-- ===== 联网搜索页 ===== -->
 <string name="search_field_label">歌名 / 艺术家</string>
 <string name="results_count">共 %1$d 条结果，点击任意一条填入标签和封面</string>
+<string name="results_count_paged">已显示 %1$d/%2$d 条，滑到底部加载更多</string>
+<string name="results_load_more">继续上滑加载更多结果</string>
 <string name="no_results">没有匹配结果</string>
 <string name="no_results_hint">换个关键词试试（如只搜歌名，或加上歌手）</string>
 <string name="cover_preview">封面预览</string>
@@ -153,6 +166,15 @@
 <string name="msg_invalid_name">文件名无效</string>
 <string name="msg_rename_failed">重命名失败（同名文件已存在或无权限）</string>
 <string name="msg_renamed">已重命名为「%1$s」</string>
+<!-- 长按「按标签重命名」 -->
+<string name="msg_rename_tag_no_file">文件不存在或不可访问</string>
+<string name="msg_rename_tag_no_year">标签里没有年份，无法生成「歌名-年份」</string>
+<string name="msg_rename_tag_failed">写入标签失败，已取消重命名</string>
+<string name="msg_rename_tag_ok">已重命名为「%1$s」（标签已同步）</string>
+<string name="msg_rename_tag_tag_only">标签标题已改为「%1$s」，文件名未改（同名或无权限）</string>
+<!-- 长按「输出 LRC 文件」 -->
+<string name="msg_export_lrc_empty">该文件标签里没有歌词</string>
+<string name="msg_export_lrc_failed">写入 %1$s 失败（无权限或目录只读）</string>
 <string name="msg_saved">已保存「%1$s」</string>
 <string name="msg_save_failed">保存失败：%1$s</string>
 

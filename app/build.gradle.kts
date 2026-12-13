@@ -26,7 +26,7 @@ compileSdk = 37
 
 // 构建工具版本：aapt2、d8、zipalign 等构建工具的版本号
 // 通常与 compileSdk 对应，保持一致可避免兼容性问题
-buildToolsVersion = "37"
+ buildToolsVersion = "37"
 
 defaultConfig {
 // 应用唯一标识（包名）：安装到设备后系统以此区分不同应用

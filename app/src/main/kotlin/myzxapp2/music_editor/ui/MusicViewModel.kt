@@ -171,6 +171,29 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     /** 是否已经执行过一次搜索（区分"没搜过"与"搜了没结果"两种空态）。 */
     val onlineSearched = MutableStateFlow(false)
 
+    // ---- 搜索结果的分批上屏 ----
+    //
+    // 一次搜索可能命中几十条（多源合并 + 同名的 Live/不同专辑版本）。
+    // 一次性全丢给 LazyColumn：所有卡片同时组合、封面全部并发下载，
+    // 首帧明显卡顿。这里用"批次游标"只放行前 N 条，滑到底部再 +1 批
+    // （策略与主目录列表的分页一致）。
+
+    /** 已放行上屏的搜索结果条数（游标）。UI 用它对 [onlineResults] 取前缀。 */
+    private val _onlineVisible = MutableStateFlow(ONLINE_PAGE_SIZE)
+    val onlineVisibleCount: StateFlow<Int> = _onlineVisible
+
+    /** 是否还有未上屏的搜索结果（决定列表底部要不要挂"加载更多"）。 */
+    val hasMoreOnlineResults: StateFlow<Boolean> =
+        combine(onlineResults, _onlineVisible) { list, n -> list.size > n }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 滑到底部：放行下一批搜索结果。 */
+    fun loadMoreOnlineResults() {
+        val total = onlineResults.value.size
+        if (_onlineVisible.value >= total) return
+        _onlineVisible.update { it + ONLINE_PAGE_SIZE }
+    }
+
     /** 正在下载某条结果的封面（点选后到填入完成之间）。 */
     val applyingResult = MutableStateFlow(false)
 
@@ -546,6 +569,9 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** 分页模式下的单批大小。 */
         const val PAGE_SIZE = 100
+
+        /** 在线搜索结果的单批条数（滑到底部再 +1 批）。 */
+        const val ONLINE_PAGE_SIZE = 10
     }
 
     /** 当前目录里全部音频的下标（进入目录时的快照）。 */
@@ -830,6 +856,142 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------------
+    // 长按菜单：按标签规律重命名 / 导出 LRC
+    // ------------------------------------------------------------------
+
+    /** 文件名非法字符（FUSE/EXT4 通用黑名单）统一替换为下划线。 */
+    private fun sanitizeFileName(raw: String): String = raw
+        .map { if (it in charArrayOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')) '_' else it }
+        .joinToString("")
+        .filter { !it.isISOControl() }
+        .trim()
+        .trimEnd('.')
+
+    /** 从年份标签里抠出 4 位年份："2023" / "2023-05-01" / "(2023)" / "2023 (Deluxe)" → "2023"。 */
+    private val YEAR_RE = Regex("""(19|20)\d{2}""")
+    private fun extractYear(raw: String): String = YEAR_RE.find(raw)?.value ?: ""
+
+    /** 剥掉标题末尾已有的「- 年份」尾巴，保证重复点同一条不会叠成「歌-2023-2023」。 */
+    private val YEAR_SUFFIX_RE = Regex("""\s*[-–—]\s*(19|20)\d{2}$""")
+    private fun stripYearSuffix(title: String): String =
+        title.replace(YEAR_SUFFIX_RE, "").trim()
+
+    /**
+     * 按标签规律重命名（长按菜单）：把标题改成「歌名-年份」，
+     * 先写回标签（TITLE），成功后再把文件名改成同名 .扩展名。
+     *
+     * 【顺序为什么是先标签后改名】写标签失败就 entirely 不动文件名，
+     * 避免出现「文件名带年份、标签不带」这种不一致状态。
+     *
+     * @param path 目标文件绝对路径
+     */
+    fun renameByTag(path: String) {
+        viewModelScope.launch {
+            val file = _entries.value
+                .firstOrNull { !it.isDirectory && it.file.absolutePath == path }?.file
+                ?: File(path)
+            if (!file.isFile) {
+                message.value = Strs.get(R.string.msg_rename_tag_no_file)
+                return@launch
+            }
+            // 标签可能还没解析完（列表渐进加载），兜底读一次磁盘
+            val music = findByPath(path) ?: MusicRepository.readMusicFile(file)
+            val year = extractYear(music.tag.year)
+            if (year.isBlank()) {
+                message.value = Strs.get(R.string.msg_rename_tag_no_year)
+                return@launch
+            }
+            val rawTitle = music.tag.title.ifBlank { file.nameWithoutExtension }
+            val newTitle = "${stripYearSuffix(rawTitle)}-$year"
+            val newTag = music.tag.copy(title = newTitle)
+
+            // ---- 1) 写标签 ----
+            val saved = runCatching {
+                MusicRepository.saveMusicFile(
+                    getApplication(), file.absolutePath,
+                    SaveRequest(tag = newTag),
+                )
+            }.onFailure {
+                LogWriter.logError("RENAME_BY_TAG 写标签失败：$path", it)
+            }.getOrNull()
+            if (saved == null) {
+                message.value = Strs.get(R.string.msg_rename_tag_failed)
+                return@launch
+            }
+
+            // ---- 2) 改文件名（同名/无权限则保留标签结果，单独提示）----
+            val ext = file.extension
+            val desiredName = sanitizeFileName(if (ext.isBlank()) newTitle else "$newTitle.$ext")
+            val target = File(file.parentFile, desiredName)
+            val renamed = if (target.name == file.name || target.exists()) null
+                else runCatching { if (file.renameTo(target)) target else null }.getOrNull()
+            val finalFile = renamed ?: file
+
+            // 列表条目就地替换（保持滚动位置）
+            val refreshed = if (renamed != null) MusicRepository.readMusicFile(renamed) ?: saved else saved
+            _entries.update { list ->
+                list.map { e ->
+                    if (!e.isDirectory && e.file.absolutePath == path) {
+                        e.copy(file = finalFile, music = refreshed)
+                    } else e
+                }
+            }
+            message.value = if (renamed != null) {
+                Strs.get(R.string.msg_rename_tag_ok, renamed.name)
+            } else {
+                Strs.get(R.string.msg_rename_tag_tag_only, newTitle)
+            }
+        }
+    }
+
+    /**
+     * 导出歌词为 LRC 文件（长按菜单）：把标签里的歌词写到
+     * 「同目录 / 歌名.lrc」，成功后把文件交给 [onFile]（由 UI 分享）。
+     *
+     * 同名 .lrc 已存在时直接覆盖（这是"重新导出"语义，不弹确认）。
+     */
+    fun exportLrc(path: String, onFile: (File) -> Unit = {}) {
+        viewModelScope.launch {
+            val file = _entries.value
+                .firstOrNull { !it.isDirectory && it.file.absolutePath == path }?.file
+                ?: File(path)
+            if (!file.isFile) {
+                message.value = Strs.get(R.string.msg_rename_tag_no_file)
+                return@launch
+            }
+            val music = findByPath(path) ?: MusicRepository.readMusicFile(file)
+            val lyrics = music.tag.lyrics
+            if (lyrics.isBlank()) {
+                message.value = Strs.get(R.string.msg_export_lrc_empty)
+                return@launch
+            }
+            val title = music.tag.title.ifBlank { file.nameWithoutExtension }
+            val safeName = sanitizeFileName(title).ifBlank { file.nameWithoutExtension }
+            val lrcFile = File(file.parentFile, "$safeName.lrc")
+            // FUSE 存储上，音频目录里的陌生扩展名偶发写不进去（MediaProvider 拒绝
+            // → EIO）。失败就退回应用私有目录，至少保证能分享出去。
+            val written = runCatching {
+                lrcFile.writeText(lyrics, Charsets.UTF_8); lrcFile
+            }.getOrNull()?.takeIf { it.isFile }
+                ?: runCatching {
+                    val dir = getApplication<Application>().getExternalFilesDir(null)
+                        ?: getApplication<Application>().filesDir
+                    dir.mkdirs()
+                    val alt = File(dir, "lrc/$safeName.lrc").apply { parentFile?.mkdirs() }
+                    alt.writeText(lyrics, Charsets.UTF_8); alt
+                }.onFailure {
+                    LogWriter.logError("EXPORT_LRC 写入失败：${lrcFile.absolutePath}", it)
+                }.getOrNull()
+            if (written == null || !written.isFile) {
+                message.value = Strs.get(R.string.msg_export_lrc_failed, lrcFile.name)
+                return@launch
+            }
+            LogWriter.log("EXPORT_LRC", "已输出 ${written.absolutePath}（${lyrics.length} 字）")
+            onFile(written)
+        }
+    }
+
     /**
      * 保存标签到文件；成功后原地替换条目（封面/标题立即刷新）并弹消息。
      * @param onSaved 成功回调（编辑页返回浏览页）。
@@ -866,6 +1028,20 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------
 
     /**
+     * 当前在线搜索任务。
+     *
+     * 【串歌 bug 的根因与修法】
+     * 旧实现开头是 `if (onlineSearching.value) return`：切到另一首歌时
+     * 上一首的搜索还在跑 → 新的自动搜索被直接丢弃；随后 resetOnlineSearch
+     * 清空列表，而那个"旧协程"晚几百毫秒到几秒才返回，把【上一首的结果】
+     * 写进 onlineResults —— 表现就是搜索页永远显示上一首要编辑的歌。
+     *
+     * 现在改成"新搜索取消旧搜索"：每次调用先 cancel 掉未完成的任务，
+     * 被取消的协程不会再写结果（OkHttp 侧也已随协程取消中断请求）。
+     */
+    private var onlineJob: Job? = null
+
+    /**
      * 用关键词搜索在线标签源。编辑页打开时会自动用
      * "现有标题/文件名猜测词" 调一次；用户也可手动改词重搜。
      */
@@ -877,18 +1053,9 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
      * 用当前选中的数据源（[onlineSource]）。
      */
     fun searchOnline(keywords: List<String>) {
-        if (onlineSearching.value) return
         // 记住这次的关键词组，切数据源时直接复用
         lastKeywords = keywords.filter { it.isNotBlank() }
-        viewModelScope.launch {
-            onlineSearching.value = true
-            onlineSearched.value = false
-            onlineResults.value = OnlineTagSearch.searchSongsSmart(
-                keywords, onlineSource.value,
-            )
-            onlineSearched.value = true
-            onlineSearching.value = false
-        }
+        searchOnlineNow(lastKeywords)
     }
 
     /**
@@ -899,24 +1066,54 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         if (onlineSource.value == source) return
         onlineSource.value = source
         // 用上次关键词组按新源重搜；没有关键词则等用户手动输入
-        if (lastKeywords.isNotEmpty()) {
-            if (onlineSearching.value) return
-            viewModelScope.launch {
-                onlineSearching.value = true
-                onlineSearched.value = false
+        if (lastKeywords.isNotEmpty()) searchOnlineNow(lastKeywords)
+    }
+
+    /**
+     * 在线搜索代数：每次发起 / 重置自增。
+     * 旧协程被取消时它的 finally 仍会跑，用代数控住，避免把新搜索的
+     * "正在搜索"状态误置回 false（进度条闪一下消失）。
+     */
+    private var onlineGen = 0
+
+    /** 真正发起搜索：取消旧任务 → 清空旧结果 → 拉新一批。 */
+    private fun searchOnlineNow(keywords: List<String>) {
+        onlineJob?.cancel()
+        val gen = ++onlineGen
+        // 新搜索：游标复位到首批
+        _onlineVisible.value = ONLINE_PAGE_SIZE
+        if (keywords.isEmpty()) {
+            onlineResults.value = emptyList()
+            onlineSearched.value = false
+            onlineSearching.value = false
+            return
+        }
+        onlineResults.value = emptyList()
+        onlineSearched.value = false
+        onlineJob = viewModelScope.launch {
+            onlineSearching.value = true
+            try {
+                // 结果只属于"发起它的那首歌"：协程若被后续搜索/切歌取消，
+                // 这两行赋值根本不会执行。
                 onlineResults.value = OnlineTagSearch.searchSongsSmart(
-                    lastKeywords, source,
+                    keywords, onlineSource.value,
                 )
                 onlineSearched.value = true
-                onlineSearching.value = false
+            } finally {
+                if (onlineGen == gen) onlineSearching.value = false
             }
         }
     }
 
     /** 清空在线搜索状态（离开编辑页时调用，避免下个文件看到旧结果）。 */
     fun resetOnlineSearch() {
+        onlineJob?.cancel()
+        onlineJob = null
+        onlineGen++ // 让正在收尾的旧协程不再改 searching 标志
+        _onlineVisible.value = ONLINE_PAGE_SIZE
         onlineResults.value = emptyList()
         onlineSearched.value = false
+        onlineSearching.value = false
     }
 
     /** Snackbar 显示后清空一次性消息。 */

@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,6 +17,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -31,10 +34,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as itemsIndexedGrid
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,12 +60,15 @@ import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -74,6 +91,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -88,7 +106,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -144,7 +164,8 @@ import java.io.File
  *      加载结束立刻撤掉，滑动期零额外开销；
  *    - NONE：不遮罩，只留中间加载面板。
  *    加载面板叠 LoadingIndicator（视觉）+ LinearWavyProgressIndicator（真实进度）。
- * 6. 长按音乐文件弹底部动作条：重命名 / 分享 / 删除。
+ * 6. 长按音乐文件弹底部动作条：重命名 / 按标签重命名（歌名-年份）/ 输出 LRC /
+ *    分享 / 删除。
  * 7. 音乐行右侧用扩展名徽标（MP3 / FLAC…）替代原来的警告感叹号。
  * 8. 封面缩略图：有内嵌封面直接用，没有则用动态取色的深色占位块。
  *
@@ -352,12 +373,16 @@ fun MusicListScreen(
                     .zIndex(1f)
                     .onSizeChanged { topBarHeightPx = it.height }
                     .background(
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        if (AppSettingsStore.translucentTopBar)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        else
+                            MaterialTheme.colorScheme.surfaceContainer
                     )
-                    .statusBarsPadding()
-                    // 状态栏下方再留 16dp，顶栏内容不贴边
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    .statusBarsPadding(),
             ) {
+                // 内层 Column 只管内容留白；分割线放外层不吃左右 padding，
+                // 满格通宽。
+                Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -466,10 +491,10 @@ fun MusicListScreen(
                             .padding(bottom = 8.dp),
                     )
                 }
-
-                // ---- 顶栏底部分割线：严格 1px（上方留 4dp 间距） ----
+                }
+                // divider outside padding -> full width;
+                Spacer(Modifier.height(4.dp))
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
@@ -647,12 +672,13 @@ fun MusicListScreen(
     }
 
     // ----------------------------------------------------------------
-    // 长按动作条：重命名 / 分享 / 删除
+    // 长按动作条：重命名 / 按标签重命名 / 输出 LRC / 分享 / 删除
     // ----------------------------------------------------------------
     actionTarget?.let { target ->
         // chooser 标题先在 Composable 作用域取好：onClick 是普通 lambda，
         // 里面不能再调 stringResource。
         val shareTitle = stringResource(R.string.share_chooser, target.file.name)
+        val lrcShareTitle = stringResource(R.string.share_chooser_lrc)
         ModalBottomSheet(
             onDismissRequest = { actionTarget = null },
             sheetState = sheetState,
@@ -672,6 +698,25 @@ fun MusicListScreen(
                         title = stringResource(R.string.action_rename_file),
                     ) {
                         renameTarget = target
+                        actionTarget = null
+                    }
+                    // 按标签规律重命名：标题改为「歌名-年份」并同步写回标签 + 文件名
+                    SheetAction(
+                        icon = { Icon(Icons.Rounded.Title, null) },
+                        title = stringResource(R.string.action_rename_by_tag),
+                    ) {
+                        viewModel.renameByTag(target.file.absolutePath)
+                        actionTarget = null
+                    }
+                    // 导出歌词为同目录 .lrc，随后拉起分享
+                    SheetAction(
+                        icon = { Icon(Icons.Rounded.Subtitles, null) },
+                        title = stringResource(R.string.action_export_lrc),
+                    ) {
+                        // chooser 标题已在上面组合期取好（onClick 里调不了 stringResource）
+                        viewModel.exportLrc(target.file.absolutePath) { lrc ->
+                            shareFile(context, lrc, lrcShareTitle, mime = "text/plain")
+                        }
                         actionTarget = null
                     }
                 }
@@ -863,6 +908,22 @@ private fun DirList(
     /** 滑到最底部时回调（触发加载下一批）。 */
     onLoadMore: () -> Unit = {},
 ) {
+    // 专辑模式：改用 LazyVerticalStaggeredGrid 瀑布流（独立 grid 状态，
+    // 不占用普通列表的 listState，也不挂 FastScroller）。
+    if (AppSettingsStore.albumMode) {
+        AlbumGrid(
+            entries = entries,
+            onOpenDir = onOpenDir,
+            onOpenFile = onOpenFile,
+            onLongPress = onLongPress,
+            topPadding = topPadding,
+            hasMore = hasMore,
+            loadingMore = loadingMore,
+            onLoadMore = onLoadMore,
+        )
+        return
+    }
+
     // ---- 触底检测：最后一条已可见就请求下一批 ----
     // 只依赖 hasMore / loadingMore 变化时重建，避免每次滚动都重算。
     LaunchedEffect(listState, hasMore, loadingMore) {
@@ -954,6 +1015,232 @@ private fun DirList(
     }
 }
 
+/**
+ * 专辑模式 —— LazyVerticalStaggeredGrid 瀑布流（对应 View 的 StaggeredGridLayoutManager）。
+ *
+ * - 列数取 AppSettingsStore.albumColumns（默认 2，在设置页用滑动条调整 2..4，已持久化）；
+ * - 卡片间距 10.dp（横 + 纵向 spacedBy）。
+ *
+ * 注：与普通列表不同，这里用独立的 grid 状态（不复用外部 LazyListState，
+ * 也不挂 FastScroller）。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AlbumGrid(
+    entries: List<DirEntry>,
+    onOpenDir: (File) -> Unit,
+    onOpenFile: (String) -> Unit,
+    onLongPress: (DirEntry) -> Unit,
+    topPadding: Dp = 0.dp,
+    hasMore: Boolean = false,
+    loadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
+) {
+    val gridState = rememberLazyStaggeredGridState()
+    // 列数直接读持久化设置（在设置页用滑动条调整），不再做双指缩放。
+
+    // ---- 触底检测：最后一条已可见就请求下一批（与 LazyColumn 同逻辑）----
+    LaunchedEffect(gridState, hasMore, loadingMore, AppSettingsStore.albumColumns) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible to (info.totalItemsCount - 1)
+        }.distinctUntilChanged()
+            .collect { (lastVisible, lastItem) ->
+                if (hasMore && !loadingMore && lastVisible >= lastItem - 1) onLoadMore()
+            }
+    }
+
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(AppSettingsStore.albumColumns),
+        state = gridState,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalItemSpacing = 10.dp,
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = topPadding + 8.dp, bottom = 8.dp,
+        ),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        itemsIndexedGrid(entries, key = { _, e -> e.file.absolutePath }) { _, entry ->
+            AlbumCard(
+                entry = entry,
+                onClick = {
+                    if (entry.isDirectory) onOpenDir(entry.file)
+                    else onOpenFile(entry.file.absolutePath)
+                },
+                onLongClick = { onLongPress(entry) },
+            )
+        }
+
+        // ---- 分页底部行（横跨整行）----
+        if (hasMore || loadingMore) {
+            item(key = "album_load_more_footer", span = StaggeredGridItemSpan.FullLine) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
+                ) {
+                    if (loadingMore) {
+                        LoadingIndicator(modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(
+                        if (loadingMore) stringResource(R.string.loading_more)
+                        else stringResource(R.string.load_more_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 专辑模式卡片：OutlinedCard，内容竖向 = 封面 → 标题（粗体）→ 作者（细体）→
+ * 一行两个胶囊（扩展名 + 时长）。线框 1px（按像素实现）。
+ *
+ * 文件夹条目在专辑模式同样渲染（保证可进入子目录）：封面块用文件夹图标占位，
+ * 标题为目录名，底部用单个「文件夹」胶囊，无作者行。
+ */
+@Composable
+private fun AlbumCard(
+    entry: DirEntry,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val density = LocalDensity.current
+    // 1px 物理像素边框（按像素换算成 Dp，不用固定 dp）
+    val hairline = with(density) { 1.toDp() }
+    val music = entry.music
+    val isError = !entry.isDirectory && music?.readError != null
+    val shape = RoundedCornerShape(16.dp)
+
+    OutlinedCard(
+        shape = shape,
+        border = BorderStroke(
+            hairline,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = cardContainerColor(isError),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            // ---- 封面：不设最小宽度，最大宽度限制（见下方二选一说明）----
+            // 这里采用「上限 = 卡片宽度 100% 且不超过 160.dp」的折中：封面撑满卡片
+            // 宽度，但封顶 160.dp，避免窄屏单列时封面过大、宽屏多列又自然缩小。
+            // （二选一里选 160.dp 作绝对上限，更可控。）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .widthIn(max = 160.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.inverseSurface),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = if (AppSettingsStore.showArtwork) music?.artwork else null
+                if (!entry.isDirectory && bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = stringResource(R.string.album_cover),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        if (entry.isDirectory) Icons.Rounded.Folder
+                        else Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.inverseOnSurface,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // ---- 标题（粗体）----
+            Text(
+                if (entry.isDirectory) entry.file.name
+                else music?.displayTitle ?: entry.file.name.substringBeforeLast('.'),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // ---- 作者（细体）：仅音乐条目----
+            if (!entry.isDirectory) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    music?.displayArtist ?: stringResource(R.string.unknown_artist),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // ---- 一行：两个胶囊（扩展名 + 时长）----
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // 扩展名胶囊
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isError) MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(
+                        if (entry.isDirectory) stringResource(R.string.ext_folder)
+                        else entry.file.extension.uppercase()
+                            .ifBlank { stringResource(R.string.ext_fallback) },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = if (isError) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                // 时长胶囊（仅音乐 + 设置开启时长时）
+                if (!entry.isDirectory && music != null && AppSettingsStore.showDuration) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Text(
+                            formatDuration(music.durationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** 文件夹行：文件夹图标 + 名称 + 右箭头（点击进入下一层，长按弹动作条）。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -963,16 +1250,11 @@ private fun FolderRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cardContainerColor(isError = false),
-        ),
-        border = cardBorder(),
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = onLongClick,
-        ),
+    MorphListCard(
+        containerColor = cardContainerColor(isError = false),
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1022,6 +1304,52 @@ private fun cardContainerColor(isError: Boolean): Color =
 private fun cardBorder(): BorderStroke? = null
 
 /**
+ * 列表卡片：按下时圆角在 baseCorner ↔ pressedCorner 之间弹簧过渡，
+ * 与设置页 MorphCard 同参数；相比设置页版支持 onLongClick，且波纹裁进
+ * 圆角轮廓（clip 在 combinedClickable 之前）。
+ *
+ * 列表场景不挂 animateDpAsState 的高度/缩放，只动圆角，避免逐帧重组开销。
+ */
+@Composable
+private fun MorphListCard(
+    containerColor: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    baseCorner: Dp = 20.dp,
+    pressedCorner: Dp = 6.dp,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) pressedCorner else baseCorner,
+        animationSpec = spring(
+            dampingRatio = 0.7f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "morphListCardCorner",
+    )
+    val shape = RoundedCornerShape(corner)
+
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = cardBorder(),
+        modifier = modifier
+            .clip(shape)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        content()
+    }
+}
+
+/**
  * 音频文件行：封面缩略图 + 标题/艺术家 + 扩展名徽标（+ 可选时长胶囊）。
  *
  * 标签尚未解析完成（music=null）时先用文件名兜底显示，
@@ -1036,16 +1364,11 @@ private fun MusicRow(
     modifier: Modifier = Modifier,
 ) {
     val music = entry.music
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = cardContainerColor(music?.readError != null),
-        ),
-        border = cardBorder(),
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = onLongClick,
-        ),
+    MorphListCard(
+        containerColor = cardContainerColor(music?.readError != null),
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1204,7 +1527,12 @@ private fun EmptyState(hasQuery: Boolean) {
  * @param title chooser 标题，由调用方用 stringResource 生成
  *              （本函数非 Composable，拿不到资源）。
  */
-private fun shareFile(context: Context, file: File, title: String) {
+private fun shareFile(
+    context: Context,
+    file: File,
+    title: String,
+    mime: String = "audio/*",
+) {
     runCatching {
         val uri = FileProvider.getUriForFile(
             context,
@@ -1212,7 +1540,7 @@ private fun shareFile(context: Context, file: File, title: String) {
             file,
         )
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "audio/*"
+            type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

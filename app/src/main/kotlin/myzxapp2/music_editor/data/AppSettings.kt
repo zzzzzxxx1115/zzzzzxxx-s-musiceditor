@@ -42,6 +42,9 @@ object AppSettingsStore {
     private const val KEY_ITUNES_COUNTRY = "itunes_country"
     private const val KEY_SCRIM_MODE = "loading_scrim_mode"
     private const val KEY_LOAD_ALL = "load_all_at_once"
+    private const val KEY_TRANSLUCENT_TOPBAR = "translucent_top_bar"
+    private const val KEY_ALBUM_MODE = "album_mode"
+    private const val KEY_ALBUM_COLUMNS = "album_columns"
 
     private lateinit var prefs: SharedPreferences
 
@@ -100,6 +103,36 @@ object AppSettingsStore {
         private set
 
     /**
+     * 顶栏是否半透明。
+     *
+     * - true（默认）：顶栏背景用 surfaceContainer.copy(alpha = 0.82f)，列表能滚到
+     *   顶栏底下、隔着纱幕透出（当前行为）；
+     * - false：顶栏用不透明实色 surfaceContainer，列表不再透出。
+     *
+     * 注：Compose（minSdk 31）无法做真·毛玻璃顶栏——Modifier.blur / RenderEffect
+     * 只能模糊挂载层自身，不能采样背后内容（backdrop blur 需 API 36 的
+     * Modifier.hierarchyBackground，与本项目 minSdk 冲突）。故只提供半透明开关，
+     * 不做「高斯模糊顶栏」的假实现。
+     */
+    var translucentTopBar by mutableStateOf(true)
+        private set
+
+    /**
+     * 专辑模式（默认关）。
+     * 开：MusicListScreen 用 LazyVerticalStaggeredGrid 瀑布流卡片展示音乐（封面为主）；
+     * 关：使用原有的普通列表（LazyColumn，文件夹行 + 音频行）。
+     */
+    var albumMode by mutableStateOf(false)
+        private set
+
+    /**
+     * 专辑模式下的列数（范围 2..4，默认 2，在设置页用滑动条调整）。
+     * 持久化，重启后保留。
+     */
+    var albumColumns by mutableStateOf(2)
+        private set
+
+    /**
      * 初始化（幂等）。由 [myzxapp2.music_editor.MusicApplication] 在 onCreate 里调用。
      *
      * @param context 任意 Context（内部只取 applicationContext，不会泄漏 Activity）
@@ -116,6 +149,9 @@ object AppSettingsStore {
         itunesCountry = prefs.getString(KEY_ITUNES_COUNTRY, "auto") ?: "auto"
         loadingScrimMode = ScrimMode.from(prefs.getString(KEY_SCRIM_MODE, null))
         loadAllAtOnce = prefs.getBoolean(KEY_LOAD_ALL, true)
+        translucentTopBar = prefs.getBoolean(KEY_TRANSLUCENT_TOPBAR, true)
+        albumMode = prefs.getBoolean(KEY_ALBUM_MODE, false)
+        albumColumns = prefs.getInt(KEY_ALBUM_COLUMNS, 2).coerceIn(2, 4)
     }
 
     /**
@@ -176,6 +212,24 @@ object AppSettingsStore {
     fun applyLoadAllAtOnce(value: Boolean) {
         loadAllAtOnce = value
         persist { it.putBoolean(KEY_LOAD_ALL, value) }
+    }
+
+    fun applyTranslucentTopBar(value: Boolean) {
+        translucentTopBar = value
+        persist { it.putBoolean(KEY_TRANSLUCENT_TOPBAR, value) }
+    }
+
+    /** 切换「专辑模式」。仅影响 MusicListScreen 的列表实现方式，无需重扫。 */
+    fun applyAlbumMode(value: Boolean) {
+        albumMode = value
+        persist { it.putBoolean(KEY_ALBUM_MODE, value) }
+    }
+
+    /** 设置专辑模式列数（双指捏合调用）。钳制到 2..4 再落盘。 */
+    fun applyAlbumColumns(value: Int) {
+        val v = value.coerceIn(2, 4)
+        albumColumns = v
+        persist { it.putInt(KEY_ALBUM_COLUMNS, v) }
     }
 }
 

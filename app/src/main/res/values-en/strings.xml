@@ -24,6 +24,7 @@
     <string name="dir_stat">%1$d folders · %2$d songs</string>
     <string name="dir_stat_paged">(%1$d/%2$d loaded)</string>
     <string name="ext_fallback">FILE</string>
+    <string name="ext_folder">DIR</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_settings">Settings</string>
     <string name="loading_more">Loading…</string>
@@ -31,12 +32,15 @@
 
     <!-- Long-press actions / dialogs -->
     <string name="action_rename_file">Rename file</string>
+    <string name="action_rename_by_tag">Rename by tag (Title-Year)</string>
+    <string name="action_export_lrc">Export LRC file</string>
     <string name="action_share_file">Share file</string>
     <string name="action_delete_file">Delete file</string>
     <string name="rename_field_label">File name (including extension)</string>
     <string name="delete_confirm">Permanently delete \"%1$s\"? This cannot be undone.</string>
     <string name="delete">Delete</string>
     <string name="share_chooser">Share \"%1$s\"</string>
+    <string name="share_chooser_lrc">Share lyrics file</string>
 
     <!-- Permission card -->
     <string name="perm_title">File access permission required</string>
@@ -74,6 +78,12 @@
     <string name="set_load_artwork_sub">When off, artwork is not decoded at all while parsing the list, making large directories noticeably faster (the editor still reads the current track)</string>
     <string name="set_load_all">Load all music files at once</string>
     <string name="set_load_all_sub">On: parse all audio tags when entering a directory; Off: load 100 at a time and load the next batch when you reach the bottom of the list</string>
+    <string name="set_translucent_topbar">Translucent top bar</string>
+    <string name="set_translucent_topbar_sub">On: top bar is semi-transparent and the list can scroll beneath it showing through; Off: top bar uses a solid opaque color</string>
+    <string name="set_album_mode">Album mode</string>
+    <string name="set_album_mode_sub">On: the list becomes a staggered-grid card layout (cover-art focused); Off: use the normal file list</string>
+    <string name="set_album_columns">Album columns</string>
+    <string name="set_album_columns_value">%1$d columns</string>
     <string name="about_current_version">Current version %1$s</string>
     <string name="update_checking">Checking the latest version…</string>
     <string name="update_failed">Check failed: %1$s (tap to view releases)</string>
@@ -125,6 +135,8 @@
     <!-- ===== Online search page ===== -->
     <string name="search_field_label">Song name / artist</string>
     <string name="results_count">%1$d results, tap any to fill tags and artwork</string>
+    <string name="results_count_paged">Showing %1$d/%2$d, scroll down for more</string>
+    <string name="results_load_more">Scroll up to load more results</string>
     <string name="no_results">No matching results</string>
     <string name="no_results_hint">Try different keywords (e.g. song name only, or add the artist)</string>
     <string name="cover_preview">Artwork preview</string>
@@ -146,6 +158,13 @@
     <string name="msg_invalid_name">Invalid file name</string>
     <string name="msg_rename_failed">Rename failed (a file with the same name exists or no permission)</string>
     <string name="msg_renamed">Renamed to \"%1$s\"</string>
+    <string name="msg_rename_tag_no_file">File does not exist or is inaccessible</string>
+    <string name="msg_rename_tag_no_year">No year in the tags, cannot build \"Title-Year\"</string>
+    <string name="msg_rename_tag_failed">Failed to write tags; rename cancelled</string>
+    <string name="msg_rename_tag_ok">Renamed to \"%1$s\" (tags updated)</string>
+    <string name="msg_rename_tag_tag_only">Tag title changed to \"%1$s\"; file not renamed (name taken or no permission)</string>
+    <string name="msg_export_lrc_empty">This file has no lyrics in its tags</string>
+    <string name="msg_export_lrc_failed">Failed to write %1$s (no permission or read-only directory)</string>
     <string name="msg_saved">Saved \"%1$s\"</string>
     <string name="msg_save_failed">Save failed: %1$s</string>
 

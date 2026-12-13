@@ -216,11 +216,16 @@ private fun CrashReportScreen(
                     .zIndex(1f)
                     .onSizeChanged { topBarHeightPx = it.height }
                     .background(
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        if (myzxapp2.music_editor.data.AppSettingsStore.translucentTopBar)
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                        else
+                            MaterialTheme.colorScheme.surfaceContainer
                     )
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    .statusBarsPadding(),
             ) {
+                // inner Column = content padding only;
+                // divider outside padding -> full width.
+                Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -256,8 +261,11 @@ private fun CrashReportScreen(
                         )
                     }
                 }
+                }
+                // divider outside padding -> full width;
+                // 4dp gap above via Spacer.
+                Spacer(Modifier.height(4.dp))
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 4.dp),
                     thickness = hairline,
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )

@@ -1,9 +1,15 @@
 package myzxapp2.music_editor.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -33,6 +40,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +53,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import myzxapp2.music_editor.R
@@ -113,12 +124,46 @@ fun OnlineSearchScreen(
     val searched by viewModel.onlineSearched.collectAsStateWithLifecycle()
     val source by viewModel.onlineSource.collectAsStateWithLifecycle()
 
+    // 分批上屏：只渲染游标放行的前 N 条，滑到底部由 loadMoreOnlineResults 续批
+    val visibleCount by viewModel.onlineVisibleCount.collectAsStateWithLifecycle()
+    val hasMoreResults by viewModel.hasMoreOnlineResults.collectAsStateWithLifecycle()
+    // 派生：results 的前 visibleCount 条（同源同时刻，无需额外 StateFlow）
+    val visibleResults = remember(results, visibleCount) {
+        if (results.size <= visibleCount) results else results.subList(0, visibleCount)
+    }
+
     // 搜索框内容：初始用编辑页传来的猜测词
     var keyword by remember { mutableStateOf(initialKeyword) }
 
-    // 进页自动搜一次（若编辑页已搜过有结果则跳过，直接复用）
+    // 结果列表的滚动状态：驱动"触底加载下一批"
+    val listState = rememberLazyListState()
+
+    // 换词/换源重搜后回到顶部（否则新结果从旧滚动位置中间开始显示）
+    LaunchedEffect(searched, results.size, source) {
+        if (results.isNotEmpty()) listState.animateScrollToItem(0)
+    }
+
+    // ---- 触底检测：最后一条已可见就放行下一批 ----
+    LaunchedEffect(listState, hasMoreResults) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible to (info.totalItemsCount - 1)
+        }.distinctUntilChanged()
+            .collect { (lastVisible, lastItem) ->
+                if (hasMoreResults && lastVisible >= lastItem) {
+                    viewModel.loadMoreOnlineResults()
+                }
+            }
+    }
+
+    // 进页自动搜一次（编辑页预热过就直接复用结果，不重复请求）
+    // 正在搜索时也不插手：否则会把编辑页那组"多关键词回退"任务取消掉
     LaunchedEffect(Unit) {
-        if (viewModel.onlineResults.value.isEmpty() && initialKeyword.isNotBlank()) {
+        if (viewModel.onlineResults.value.isEmpty() &&
+            !viewModel.onlineSearching.value &&
+            initialKeyword.isNotBlank()
+        ) {
             viewModel.searchOnline(initialKeyword)
         }
     }
@@ -226,25 +271,28 @@ fun OnlineSearchScreen(
                 )
             }
 
-            // ---- 结果计数（参考应用列表顶部有结果统计） ----
+            // ---- 结果计数：已显示 / 总数（分页时能看到还剩多少） ----
             if (results.isNotEmpty()) {
                 Text(
-                    stringResource(R.string.results_count, results.size),
+                    if (hasMoreResults) stringResource(
+                        R.string.results_count_paged, visibleResults.size, results.size,
+                    ) else stringResource(R.string.results_count, results.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                 )
             }
 
-            // ---- 结果列表：整页 LazyColumn（几十条也流畅） ----
+            // ---- 结果列表：分批上屏，滑到底部自动续下一批 ----
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(
                     start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(results) { index, result ->
+                itemsIndexed(visibleResults) { _, result ->
                     SearchResultCard(
                         result = result,
                         onClick = {
@@ -255,6 +303,31 @@ fun OnlineSearchScreen(
                             onBack()
                         },
                     )
+                }
+
+                // ---- 底部：还有未上屏的结果时给一条提示行（触底即续批） ----
+                if (hasMoreResults) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.results_load_more),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                    }
                 }
 
                 // 空态：已搜过且没有结果
@@ -299,13 +372,32 @@ private fun SearchResultCard(
     result: OnlineTagSearch.OnlineResult,
     onClick: () -> Unit,
 ) {
+    // 按压弹簧形变（与列表 MorphListCard 同参数）：baseCorner ↔ pressedCorner。
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 6.dp else 20.dp,
+        animationSpec = spring(
+            dampingRatio = 0.7f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "searchResultCardCorner",
+    )
+    val shape = RoundedCornerShape(corner)
+
     Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onClick = onClick,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
